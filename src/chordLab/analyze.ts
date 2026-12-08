@@ -86,6 +86,7 @@ function yieldToUi() {
 export async function computeChroma(
   samples: Float32Array,
   sampleRate: number,
+  tuning = 0, // 音程のずれ（半音単位。+0.3なら標準より30セント高い）
   onProgress?: (ratio: number) => void,
 ): Promise<ChromaResult> {
   if (samples.length < FFT_SIZE) {
@@ -104,7 +105,7 @@ export async function computeChroma(
   const binPc = new Int8Array(FFT_SIZE / 2).fill(-1)
   for (let b = binLo; b <= binHi; b++) {
     const freq = (b * sampleRate) / FFT_SIZE
-    const pitch = 69 + 12 * Math.log2(freq / 440)
+    const pitch = 69 + 12 * Math.log2(freq / 440) - tuning
     const nearest = Math.round(pitch)
     if (Math.abs(pitch - nearest) <= 0.4) {
       binPc[b] = ((nearest % 12) + 12) % 12
@@ -295,4 +296,84 @@ export function estimateKey(res: ChromaResult): KeyCandidate[] {
   }
   candidates.sort((x, y) => y.correlation - x.correlation)
   return candidates.slice(0, 3)
+}
+
+
+// ---------- 音程のずれ（チューニング）の推定 ----------
+export interface TuningResult {
+  offsetSemitones: number // -0.5〜+0.5。+0.30なら標準（A=440Hz）より30セント高い
+  strength: number // 0〜1。大きいほど、ずれの推定が確からしい
+}
+
+export async function estimateTuning(samples: Float32Array, sampleRate: number): Promise<TuningResult> {
+  if (samples.length < FFT_SIZE) return { offsetSemitones: 0, strength: 0 }
+  const frames = Math.floor((samples.length - FFT_SIZE) / HOP_SIZE) + 1
+  const fft = createFft(FFT_SIZE)
+  const win = new Float64Array(FFT_SIZE)
+  for (let i = 0; i < FFT_SIZE; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1))
+  const re = new Float64Array(FFT_SIZE)
+  const im = new Float64Array(FFT_SIZE)
+  const mag = new Float64Array(FFT_SIZE / 2)
+  const loBin = Math.ceil((150 * FFT_SIZE) / sampleRate)
+  const hiBin = Math.min(Math.floor((1500 * FFT_SIZE) / sampleRate), FFT_SIZE / 2 - 2)
+  let sumCos = 0
+  let sumSin = 0
+  let sumWeight = 0
+  const stride = 4 // 計算を軽くするため、4フレームごとに調べる
+  for (let f = 0; f < frames; f += stride) {
+    const offset = f * HOP_SIZE
+    for (let i = 0; i < FFT_SIZE; i++) {
+      re[i] = samples[offset + i] * win[i]
+      im[i] = 0
+    }
+    fft(re, im)
+    let max = 0
+    for (let b = loBin - 1; b <= hiBin + 1; b++) {
+      mag[b] = Math.hypot(re[b], im[b])
+      if (mag[b] > max) max = mag[b]
+    }
+    if (max < 1e-6) continue
+    for (let b = loBin; b <= hiBin; b++) {
+      const m = mag[b]
+      if (m < 0.1 * max || m <= mag[b - 1] || m < mag[b + 1]) continue
+      const a = Math.log(mag[b - 1] + 1e-12)
+      const c = Math.log(mag[b + 1] + 1e-12)
+      const mid = Math.log(m + 1e-12)
+      const denom = a - 2 * mid + c
+      const delta = denom < 0 ? (0.5 * (a - c)) / denom : 0
+      const freq = ((b + delta) * sampleRate) / FFT_SIZE
+      const pitch = 69 + 12 * Math.log2(freq / 440)
+      const dev = pitch - Math.round(pitch) // -0.5〜+0.5
+      const w = Math.sqrt(m)
+      sumCos += w * Math.cos(2 * Math.PI * dev)
+      sumSin += w * Math.sin(2 * Math.PI * dev)
+      sumWeight += w
+    }
+    if ((f / stride) % 32 === 0) await yieldToUi()
+  }
+  if (sumWeight <= 0) return { offsetSemitones: 0, strength: 0 }
+  return {
+    offsetSemitones: Math.atan2(sumSin, sumCos) / (2 * Math.PI),
+    strength: Math.hypot(sumCos, sumSin) / sumWeight,
+  }
+}
+
+// ---------- 表示用の補助 ----------
+// 指定した区間（秒）の、12音の強さの平均
+export function averageChroma(res: ChromaResult, startSec: number, endSec: number): number[] {
+  const out = new Array<number>(12).fill(0)
+  let count = 0
+  for (let f = 0; f < res.frames; f++) {
+    const t = res.centerOffsetSec + f * res.hopSec
+    if (t < startSec || t > endSec) continue
+    for (let p = 0; p < 12; p++) out[p] += res.chroma[f * 12 + p]
+    count++
+  }
+  return count > 0 ? out.map((v) => v / count) : out
+}
+
+// 指定した時刻の、12音の強さ
+export function chromaAt(res: ChromaResult, sec: number): number[] {
+  const f = Math.min(res.frames - 1, Math.max(0, Math.round((sec - res.centerOffsetSec) / res.hopSec)))
+  return Array.from(res.chroma.slice(f * 12, f * 12 + 12))
 }
