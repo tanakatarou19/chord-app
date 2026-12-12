@@ -10,6 +10,9 @@ import {
 } from './chordLab/analyze'
 import type { ChromaResult, TuningResult } from './chordLab/analyze'
 import { decodeToMono } from './chordLab/decode'
+import { runAiChords } from './chordLab/aiRunner'
+import type { AiResult } from './chordLab/aiRunner'
+import type { ChordSegment } from './chordLab/analyze'
 
 interface Analysis {
   raw: ChromaResult // 音程のずれを補正しない結果
@@ -94,6 +97,12 @@ export default function App() {
   const [rangeStart, setRangeStart] = useState(60)
   const [rangeEnd, setRangeEnd] = useState(80)
   const [currentTime, setCurrentTime] = useState(0)
+  const [engine, setEngine] = useState<'simple' | 'ai'>('simple')
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiStatus, setAiStatus] = useState('')
+  const [aiError, setAiError] = useState('')
+  const [aiResult, setAiResult] = useState<AiResult | null>(null)
+  const samplesRef = useRef<Float32Array | null>(null)
   const audioRef = useRef<HTMLAudioElement>(null)
   const activeRowRef = useRef<HTMLTableRowElement>(null)
 
@@ -104,10 +113,11 @@ export default function App() {
   }, [audioUrl])
 
   const chroma = analysis ? (useTuned ? analysis.tuned : analysis.raw) : null
-  const segments = useMemo(
+  const simpleSegments = useMemo(
     () => (chroma ? estimateChords(chroma, { penalty, include7 }) : []),
     [chroma, penalty, include7],
   )
+  const segments: ChordSegment[] = engine === 'ai' && aiResult ? aiResult.segments : simpleSegments
   const keys = useMemo(() => (chroma ? estimateKey(chroma) : []), [chroma])
   const rangeAvg = useMemo(
     () => (chroma ? averageChroma(chroma, rangeStart, rangeEnd) : []),
@@ -129,6 +139,11 @@ export default function App() {
     setError('')
     setStatus('')
     setCurrentTime(0)
+    setEngine('simple')
+    setAiResult(null)
+    setAiError('')
+    setAiStatus('')
+    samplesRef.current = null
     setAudioUrl(f ? URL.createObjectURL(f) : null)
   }
 
@@ -141,6 +156,7 @@ export default function App() {
       setStatus('音声を読み込み中…（画面を開いたままにしてください）')
       const t0 = performance.now()
       const audio = await decodeToMono(file)
+      samplesRef.current = audio.samples
       const t1 = performance.now()
       setStatus('音程のずれを調べています…')
       const tuning = await estimateTuning(audio.samples, audio.sampleRate)
@@ -165,6 +181,24 @@ export default function App() {
       setStatus('')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function onAiAnalyze() {
+    if (!samplesRef.current) return
+    setAiBusy(true)
+    setAiError('')
+    try {
+      const result = await runAiChords(samplesRef.current, setAiStatus)
+      setAiResult(result)
+      setEngine('ai')
+      setAiStatus('AIでの解析が完了しました')
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      setAiError(`AIでの解析に失敗しました：${msg}\n対処：この文面を、そのまま教えてください。`)
+      setAiStatus('')
+    } finally {
+      setAiBusy(false)
     }
   }
 
@@ -237,6 +271,39 @@ export default function App() {
           </div>
 
           <div style={boxStyle}>
+            <h2 style={{ fontSize: 18 }}>AIで解析（ChordMini）</h2>
+            <p style={{ fontSize: 13, marginBottom: 8 }}>
+              初回はAIモデル（約17MB）を読み込みます。計算はこの端末の中だけで行います。
+            </p>
+            <button style={buttonStyle} onClick={onAiAnalyze} disabled={aiBusy || busy}>
+              {aiBusy ? 'AIで解析中…' : 'AIで解析する'}
+            </button>
+            {aiStatus && <p style={{ marginTop: 8 }}>{aiStatus}</p>}
+            {aiError && <p style={{ marginTop: 8, color: '#d33', whiteSpace: 'pre-wrap' }}>{aiError}</p>}
+            {aiResult && (
+              <>
+                <p style={{ marginTop: 8 }}>
+                  AIの準備：{aiResult.loadSec.toFixed(1)} 秒 ／ 音の分析：{aiResult.cqtSec.toFixed(1)} 秒 ／ AI推定：
+                  {aiResult.modelSec.toFixed(1)} 秒
+                </p>
+                <p style={{ marginTop: 8 }}>表示する結果：</p>
+                <label style={{ marginRight: 16 }}>
+                  <input
+                    type="radio"
+                    checked={engine === 'simple'}
+                    onChange={() => setEngine('simple')}
+                  />{' '}
+                  簡易方式
+                </label>
+                <label>
+                  <input type="radio" checked={engine === 'ai'} onChange={() => setEngine('ai')} />{' '}
+                  AI（ChordMini）
+                </label>
+              </>
+            )}
+          </div>
+
+          <div style={boxStyle}>
             <h2 style={{ fontSize: 18 }}>推定キー（上位3つ）</h2>
             {keys.map((k) => (
               <p key={k.name}>
@@ -245,8 +312,8 @@ export default function App() {
             ))}
           </div>
 
-          <div style={boxStyle}>
-            <h2 style={{ fontSize: 18 }}>調整（結果がすぐ変わります）</h2>
+          <div style={{ ...boxStyle, display: engine === 'simple' ? 'block' : 'none' }}>
+            <h2 style={{ fontSize: 18 }}>調整（簡易方式のとき。結果がすぐ変わります）</h2>
             <label style={{ display: 'block', marginBottom: 8 }}>
               コードの切り替わりにくさ：{penalty.toFixed(1)}
               <input
@@ -329,6 +396,9 @@ export default function App() {
                   >
                     <td style={{ padding: '10px 8px', width: 90 }}>{formatTime(s.start)}</td>
                     <td style={{ padding: '10px 8px', fontWeight: 600 }}>{s.label}</td>
+                    <td style={{ padding: '10px 8px', fontSize: 13 }}>
+                      {s.confidence !== undefined ? `確からしさ ${s.confidence.toFixed(2)}` : ''}
+                    </td>
                   </tr>
                 ))}
               </tbody>
