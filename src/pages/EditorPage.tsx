@@ -1,0 +1,111 @@
+import PageHeader from '../components/PageHeader'
+import SaveBadge from '../components/SaveBadge'
+import { getSong } from '../data/songStore'
+import type { ChordPlacement, LyricLine } from '../data/types'
+
+// 歌詞の1行。コードは「その行の何文字目か」を基準に、文字のすぐ上へ置く（画面の座標では持たない）
+function LyricRow({ line, placements }: { line: LyricLine; placements: ChordPlacement[] }) {
+  const chars = Array.from(line.text)
+  const byOffset = new Map<number, string[]>()
+  for (const p of placements) byOffset.set(p.offset, [...(byOffset.get(p.offset) ?? []), p.chord])
+  const maxOffset = placements.reduce((m, p) => Math.max(m, p.offset), -1)
+  const count = Math.max(chars.length, maxOffset + 1)
+  const cells = Array.from({ length: count }, (_, i) => chars[i] ?? '\u3000')
+  return (
+    <div className="lyric-line">
+      {cells.map((ch, i) => (
+        <span className="ch" key={i}>
+          {byOffset.get(i)?.map((chord, k) => (
+            <span className="chord" key={k}>
+              {chord}
+            </span>
+          ))}
+          {ch}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export default function EditorPage({ songId }: { songId: string }) {
+  const song = getSong(songId)
+  if (!song) {
+    return (
+      <>
+        <PageHeader title="曲が見つかりません" backHref="#/" />
+        <main className="page-body stack">
+          <p>この曲のデータが見つかりません。ページを読み込み直すと、新しく作った曲は消えてしまいます（保存はSTEP 9で対応します）。</p>
+          <a className="btn btn-primary" href="#/">
+            曲一覧へ戻る
+          </a>
+        </main>
+      </>
+    )
+  }
+
+  const byLine = new Map<string, ChordPlacement[]>()
+  for (const p of song.placements) byLine.set(p.lineId, [...(byLine.get(p.lineId) ?? []), p])
+  const hasLyrics = song.lines.some((l) => l.kind === 'lyric')
+
+  return (
+    <>
+      <PageHeader title={song.title} backHref="#/" right={<SaveBadge state={song.saveState} />} />
+      <main className="page-body">
+        <div className="toolbar">
+          <button className="btn btn-small" disabled title="STEP 7で対応">
+            ↶ 元に戻す
+          </button>
+          <button className="btn btn-small" disabled title="STEP 7で対応">
+            ↷ やり直す
+          </button>
+          <button className="btn btn-small" disabled title="STEP 8で対応">
+            キー：{song.key ?? '未設定'}
+          </button>
+          <button className="btn btn-small" disabled title="STEP 8で対応">
+            カポ：{song.capo === 0 ? 'なし' : `${song.capo}フレット`}
+          </button>
+        </div>
+
+        <div className="editor-grid">
+          <section className="card lyrics" aria-label="歌詞とコード">
+            {hasLyrics ? (
+              song.lines.map((line) => {
+                if (line.kind === 'blank') return <div className="blank-line" key={line.id} />
+                if (line.kind === 'section') {
+                  return (
+                    <div key={line.id}>
+                      <span className="section-label">{line.text}</span>
+                    </div>
+                  )
+                }
+                return <LyricRow key={line.id} line={line} placements={byLine.get(line.id) ?? []} />
+              })
+            ) : (
+              <p className="hint">歌詞がありません。</p>
+            )}
+          </section>
+
+          <aside className="side-panel stack">
+            <div className="card">
+              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>コードダイアグラム</h2>
+              <div className="placeholder">コードの押さえ方の表示は、STEP 8で対応します</div>
+            </div>
+            <div className="card">
+              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>タイムライン</h2>
+              <div className="placeholder">補助タイムラインは、STEP 7で対応します</div>
+            </div>
+          </aside>
+        </div>
+      </main>
+
+      <div className="player" aria-label="再生コントロール（未対応）">
+        <button className="btn" disabled aria-label="再生" title="STEP 2で対応">
+          ▶
+        </button>
+        <span className="time">0:00</span>
+        <input type="range" min={0} max={100} defaultValue={0} disabled aria-label="再生位置" />
+        <span className="time">0:00</span>
+      </div>
+    </>
+  )
+}
