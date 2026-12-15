@@ -184,6 +184,10 @@ label.field > .label {
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
+.page-header .badge {
+  font-size: 0.7rem;
+  padding: 0 8px;
+}
 .page-header h1 {
   font-size: 1.15rem;
   flex: 1;
@@ -230,6 +234,9 @@ label.field > .label {
     top: calc(72px + var(--safe-top));
   }
 }
+.toolbar .btn-small {
+  padding: 0 10px;
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -242,7 +249,7 @@ label.field > .label {
 .lyric-line {
   white-space: pre-wrap;
   word-break: break-word;
-  line-height: 3.1; /* コードを文字の上に置く余白を確保 */
+  line-height: 2.8; /* コードを文字の上に置く余白を確保 */
   min-height: 1.5em;
 }
 .blank-line {
@@ -261,12 +268,14 @@ label.field > .label {
 }
 .ch {
   position: relative;
+  display: inline-block; /* 1文字ごとの箱の高さをそろえて、コードの高さが行ごとにずれないようにする */
+  line-height: 1.3;
 }
 .chord {
   position: absolute;
   left: 0;
   bottom: 100%;
-  margin-bottom: -0.55em;
+  margin-bottom: 0.1em; /* 文字との間に少し隙間をあける */
   font-size: 0.78em;
   font-weight: 700;
   color: var(--chord);
