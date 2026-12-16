@@ -1,4 +1,8 @@
+import { useEffect } from 'react'
+import { pauseAudio } from '../audio/audioSession'
+import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
+import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
 import { getSong } from '../data/songStore'
 import type { ChordPlacement, LyricLine } from '../data/types'
@@ -29,6 +33,10 @@ function LyricRow({ line, placements }: { line: LyricLine; placements: ChordPlac
 
 export default function EditorPage({ songId }: { songId: string }) {
   const song = getSong(songId)
+
+  // 別の画面に移るときは、再生を止める
+  useEffect(() => () => pauseAudio(), [])
+
   if (!song) {
     return (
       <>
@@ -51,6 +59,8 @@ export default function EditorPage({ songId }: { songId: string }) {
     <>
       <PageHeader title={song.title} backHref="#/" right={<SaveBadge state={song.saveState} />} />
       <main className="page-body">
+        <AudioPicker songId={song.id} savedFileName={song.audioFileName} />
+
         <div className="toolbar">
           <button className="btn btn-small" disabled title="STEP 7で対応">
             ↶ 元に戻す
@@ -98,14 +108,7 @@ export default function EditorPage({ songId }: { songId: string }) {
         </div>
       </main>
 
-      <div className="player" aria-label="再生コントロール（未対応）">
-        <button className="btn" disabled aria-label="再生" title="STEP 2で対応">
-          ▶
-        </button>
-        <span className="time">0:00</span>
-        <input type="range" min={0} max={100} defaultValue={0} disabled aria-label="再生位置" />
-        <span className="time">0:00</span>
-      </div>
+      <PlayerBar songId={song.id} />
     </>
   )
 }

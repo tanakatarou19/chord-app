@@ -1,20 +1,26 @@
 import { useState } from 'react'
+import { loadAudio, validateAudioFile } from '../audio/audioSession'
 import PageHeader from '../components/PageHeader'
 import { createDraft } from '../data/songStore'
 import { navigate } from '../router'
 
 export default function NewSongPage() {
   const [title, setTitle] = useState('')
-  const [audioFileName, setAudioFileName] = useState<string | null>(null)
+  const [audioFile, setAudioFile] = useState<File | null>(null)
+  const [audioProblem, setAudioProblem] = useState<string | null>(null)
   const [lyrics, setLyrics] = useState('')
 
   function onSelectAudio(e: React.ChangeEvent<HTMLInputElement>) {
-    // ファイルの名前だけを控えます。音声そのものは、ここでは読み込みも保存もしません（再生はSTEP 2で対応）
-    setAudioFileName(e.target.files?.[0]?.name ?? null)
+    const file = e.target.files?.[0] ?? null
+    const problem = file ? validateAudioFile(file) : null
+    setAudioProblem(problem)
+    setAudioFile(file && !problem ? file : null)
   }
 
   function onOpenEditor() {
-    const song = createDraft({ title, lyricsText: lyrics, audioFileName })
+    const song = createDraft({ title, lyricsText: lyrics, audioFileName: audioFile?.name ?? null })
+    // 音声は、曲データには入れず、再生用にメモリ上へ渡すだけ（保存はしません）
+    if (audioFile) loadAudio(song.id, audioFile)
     navigate(`/song/${encodeURIComponent(song.id)}`)
   }
 
@@ -23,7 +29,7 @@ export default function NewSongPage() {
       <PageHeader title="新しい曲を作成" backHref="#/" />
       <main className="page-body">
         <p className="notice" style={{ marginBottom: 18 }}>
-          STEP 1：入力欄の配置の確認用です。音声の再生と解析は、このあとのSTEPで対応します。
+          STEP 2：音声の再生まで使えます。解析と、曲データの保存は、このあとのSTEPで対応します。
         </p>
 
         <label className="field">
@@ -42,8 +48,9 @@ export default function NewSongPage() {
           <input className="input" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" onChange={onSelectAudio} />
           <span className="hint">
             音声ファイルは、この端末の中で使うだけで、アプリには保存されません。
-            {audioFileName && `　選択中：${audioFileName}`}
+            {audioFile && `　選択中：${audioFile.name}`}
           </span>
+          {audioProblem && <span className="error-text">{audioProblem}</span>}
         </label>
 
         <label className="field">
