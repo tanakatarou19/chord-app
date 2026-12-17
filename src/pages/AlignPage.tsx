@@ -14,6 +14,7 @@ export default function AlignPage({ songId }: { songId: string }) {
   const song = getSong(songId)
   const [cursor, setCursor] = useState(0) // タップモードで、次に合わせる行（歌詞の行の通し番号）
   const [delay, setDelay] = useState(0.3)
+  const [sectionOnly, setSectionOnly] = useState(true) // 見出しの先頭の行だけを順に合わせる
 
   useEffect(() => () => pauseAudio(), [])
 
@@ -64,13 +65,31 @@ export default function AlignPage({ songId }: { songId: string }) {
   }
 
   function tap() {
-    const line = lyricLines[cursor]
+    const line = lyricLines[cur]
     if (!line || !hasAudio) return
     setAt(line.id, Math.max(0, getCurrentTime() - delay))
-    setCursor(Math.min(cursor + 1, lyricLines.length))
+    setCursor(stepCursor(cur, 1))
   }
 
-  const target = lyricLines[cursor]
+  // 見出し（[Chorus]など）の直後の行を、「セクションの先頭」とする（歌詞の最初の行も含む）
+  const sectionHeads = new Set<string>()
+  let afterHeading = true
+  for (const l of song.lines) {
+    if (l.kind === 'section') afterHeading = true
+    else if (l.kind === 'lyric') {
+      if (afterHeading) sectionHeads.add(l.id)
+      afterHeading = false
+    }
+  }
+  const eligible = (i: number) => !sectionOnly || sectionHeads.has(lyricLines[i].id)
+  function stepCursor(from: number, dir: 1 | -1): number {
+    let i = from + dir
+    while (i >= 0 && i < lyricLines.length && !eligible(i)) i += dir
+    if (i < 0) return from
+    return Math.min(i, lyricLines.length)
+  }
+  const cur = cursor < lyricLines.length && !eligible(cursor) ? stepCursor(cursor, 1) : cursor
+  const target = lyricLines[cur]
 
   return (
     <>
@@ -114,24 +133,28 @@ export default function AlignPage({ songId }: { songId: string }) {
               <strong>2. 再生しながら、時間を合わせる（タップ）</strong>
               <p className="hint">
                 曲を再生して、歌い出しに合わせてボタンを押すと、その行の時間になります。押した行より前後の行は、自動で割り振り直されます。
-                少なくとも「最初の行」と「最後の行」を合わせると、全体が大きく良くなります。速度を下げる（×0.75など）と押しやすくなります。
+                最初の行（歌い出し）と、各セクションの先頭の行（Verse・Chorusなど）だけ合わせると、残りの行は自動でうまく割り振られます。間奏のように歌詞のない部分が途中にあるときは、その直後のセクションを合わせてください。速度を下げる（×0.75など）と押しやすくなります。
               </p>
               {hasAudio ? (
                 <>
                   <p className="target-line">
-                    次に合わせる行：<strong>{target ? `${cursor + 1}行目「${target.text}」` : '（最後まで合わせました）'}</strong>
+                    次に合わせる行：<strong>{target ? `${cur + 1}行目「${target.text}」` : '（最後まで合わせました）'}</strong>
                   </p>
                   <div className="song-actions">
                     <button className="btn btn-primary tap-btn" onClick={tap} disabled={!target}>
                       ここから歌い出し！
                     </button>
-                    <button className="btn btn-small" onClick={() => setCursor(Math.max(0, cursor - 1))} disabled={cursor === 0}>
-                      1行戻る
+                    <button className="btn btn-small" onClick={() => setCursor(stepCursor(cur, -1))} disabled={stepCursor(cur, -1) === cur}>
+                      前に戻る
                     </button>
-                    <button className="btn btn-small" onClick={() => setCursor(Math.min(cursor + 1, lyricLines.length))} disabled={!target}>
+                    <button className="btn btn-small" onClick={() => setCursor(stepCursor(cur, 1))} disabled={!target}>
                       この行を飛ばす
                     </button>
                   </div>
+                  <label className="player-field">
+                    <input type="checkbox" checked={sectionOnly} onChange={(e) => setSectionOnly(e.target.checked)} />
+                    見出しの先頭の行だけを順に合わせる（おすすめ）
+                  </label>
                   <label className="player-field">
                     押すのが遅れる分の補正
                     <select value={delay} onChange={(e) => setDelay(Number(e.target.value))}>
