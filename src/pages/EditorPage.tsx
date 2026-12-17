@@ -74,6 +74,9 @@ export default function EditorPage({ songId }: { songId: string }) {
           <a className="btn btn-small btn-primary" href={`#/analyze/${encodeURIComponent(song.id)}`}>
             {song.analysis ? 'コード解析の結果を見る／やり直す' : 'コードを自動解析する'}
           </a>
+          <a className="btn btn-small btn-primary" href={`#/align/${encodeURIComponent(song.id)}`}>
+            {song.alignment ? '歌詞の時間合わせを見る／直す' : '歌詞の時間を合わせる'}
+          </a>
           <ChordModeSwitch />
         </div>
 
