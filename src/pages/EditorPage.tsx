@@ -4,6 +4,8 @@ import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
 import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
+import LyricsEditor from '../components/LyricsEditor'
+import { isRecognizedSection } from '../lyrics/sections'
 import ChordModeSwitch from '../components/ChordModeSwitch'
 import { formatChord, type ChordDisplayMode } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
@@ -99,6 +101,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                   return (
                     <div key={line.id}>
                       <span className="section-label">{line.text}</span>
+                      {!isRecognizedSection(line.text) && <span className="badge badge-warn" style={{ marginLeft: 6 }}>未認識</span>}
                     </div>
                   )
                 }
@@ -110,6 +113,12 @@ export default function EditorPage({ songId }: { songId: string }) {
           </section>
 
           <aside className="side-panel stack">
+            <details className="card">
+              <summary>歌詞・見出しを編集する</summary>
+              <div style={{ marginTop: 10 }}>
+                <LyricsEditor songId={song.id} />
+              </div>
+            </details>
             <div className="card">
               <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>解析されたコード進行</h2>
               {song.analysis ? (
