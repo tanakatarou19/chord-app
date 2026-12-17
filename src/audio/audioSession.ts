@@ -201,6 +201,11 @@ export function seekTo(sec: number) {
   setState({ currentTime: next })
 }
 
+// いまの再生位置（タップで時間を合わせるときのために、再生係から直接読む）
+export function getCurrentTime(): number {
+  return audio ? audio.currentTime : state.currentTime
+}
+
 export function seekBy(deltaSec: number) {
   seekTo((audio?.currentTime ?? 0) + deltaSec)
 }

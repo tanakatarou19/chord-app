@@ -40,6 +40,21 @@ export interface AnalysisData {
   timing: { decodeSec: number; loadSec: number; cqtSec: number; modelSec: number; heapMb: number | null }
 }
 
+// 歌詞の1行ごとの開始時間（歌詞と音声の時間対応）
+export interface AlignEntry {
+  lineId: string
+  start: number // 秒
+  source: 'auto' | 'manual' // 自動推定か、手で合わせた時間か
+  uncertain: boolean // 推定の確かさが低い（要確認）
+}
+
+export interface AlignmentData {
+  method: 'estimate-v1' // 軽量方式（歌詞の長さ・コードの変わり目・手動の時間から推定）
+  updatedAt: string
+  durationSec: number
+  entries: AlignEntry[]
+}
+
 export type SaveState = 'sample' | 'unsaved'
 
 export interface Song {
@@ -53,4 +68,5 @@ export interface Song {
   lines: LyricLine[]
   placements: ChordPlacement[]
   analysis: AnalysisData | null // コード解析の結果（STEP 3。端末への保存はSTEP 9）
+  alignment: AlignmentData | null // 歌詞の各行の開始時間（STEP 5）
 }

@@ -486,3 +486,45 @@ label.field > .label {
 textarea.input {
   font-size: 16px;
 }
+
+/* ---- STEP 5：歌詞の時間合わせ ---- */
+.target-line {
+  font-size: 1.05rem;
+  word-break: break-word;
+}
+.tap-btn {
+  min-height: 64px;
+  flex: 1 1 200px;
+  font-size: 1.15rem;
+}
+.align-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.align-section {
+  margin-top: 8px;
+}
+.align-row {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px 12px;
+  display: grid;
+  gap: 6px;
+}
+.align-now {
+  outline: 3px solid var(--accent-border);
+}
+.align-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.align-text {
+  flex: 1 1 160px;
+  word-break: break-word;
+}

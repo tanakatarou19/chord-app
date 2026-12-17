@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { sampleSongs } from './sampleSongs'
 import { parseLyrics } from '../lyrics/lyricsEdit'
 import { cleanPlacements } from '../lyrics/lyricsEdit'
-import type { AnalysisData, LyricLine, Song } from './types'
+import type { AlignmentData, AnalysisData, LyricLine, Song } from './types'
 
 let drafts: Song[] = []
 const overrides = new Map<string, Song>() // サンプル曲に加えた変更
@@ -59,8 +59,17 @@ export function setSongLines(id: string, lines: LyricLine[]): number {
   const song = getSong(id)
   if (!song) return 0
   const { placements, dropped } = cleanPlacements(lines, song.placements)
-  updateSong(id, { lines, placements })
+  // 歌詞の行が変わったら、なくなった行の時間情報は外す
+  const lyricIds = new Set(lines.filter((l) => l.kind === 'lyric').map((l) => l.id))
+  const alignment = song.alignment
+    ? { ...song.alignment, entries: song.alignment.entries.filter((e) => lyricIds.has(e.lineId)) }
+    : null
+  updateSong(id, { lines, placements, alignment })
   return dropped
+}
+
+export function setAlignment(id: string, alignment: AlignmentData | null) {
+  updateSong(id, { alignment })
 }
 
 // 解析結果を直す（関数で受け取って、新しい解析結果に置き換える）。キーが変わったら、曲のキーにも反映する
@@ -90,6 +99,7 @@ export function createDraft(input: {
     lines: parseLyrics(input.lyricsText),
     placements: [],
     analysis: null,
+    alignment: null,
   }
   drafts = [song, ...drafts]
   emit()
