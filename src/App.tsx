@@ -1,4 +1,5 @@
 import { Suspense, lazy } from 'react'
+import AnalysisPage from './pages/AnalysisPage'
 import EditorPage from './pages/EditorPage'
 import NewSongPage from './pages/NewSongPage'
 import SongListPage from './pages/SongListPage'
@@ -10,6 +11,9 @@ const LabPage = lazy(() => import('./pages/LabPage'))
 export default function App() {
   const path = useHashPath()
   if (path === '/new') return <NewSongPage />
+  if (path.startsWith('/analyze/')) {
+    return <AnalysisPage songId={decodeURIComponent(path.slice('/analyze/'.length))} />
+  }
   if (path.startsWith('/song/')) {
     return <EditorPage songId={decodeURIComponent(path.slice('/song/'.length))} />
   }

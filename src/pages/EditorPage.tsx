@@ -4,11 +4,16 @@ import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
 import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
-import { getSong } from '../data/songStore'
+import ChordModeSwitch from '../components/ChordModeSwitch'
+import { formatChord, type ChordDisplayMode } from '../chords/chordNames'
+import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
+import { getSong, useSongStoreVersion } from '../data/songStore'
+import { useChordDisplayMode } from '../settings/displaySettings'
+import { formatClock } from '../utils/time'
 import type { ChordPlacement, LyricLine } from '../data/types'
 
 // 歌詞の1行。コードは「その行の何文字目か」を基準に、文字のすぐ上へ置く（画面の座標では持たない）
-function LyricRow({ line, placements }: { line: LyricLine; placements: ChordPlacement[] }) {
+function LyricRow({ line, placements, mode }: { line: LyricLine; placements: ChordPlacement[]; mode: ChordDisplayMode }) {
   const chars = Array.from(line.text)
   const byOffset = new Map<number, string[]>()
   for (const p of placements) byOffset.set(p.offset, [...(byOffset.get(p.offset) ?? []), p.chord])
@@ -21,7 +26,7 @@ function LyricRow({ line, placements }: { line: LyricLine; placements: ChordPlac
         <span className="ch" key={i}>
           {byOffset.get(i)?.map((chord, k) => (
             <span className="chord" key={k}>
-              {chord}
+              {formatChord(chord, mode)}
             </span>
           ))}
           {ch}
@@ -32,6 +37,8 @@ function LyricRow({ line, placements }: { line: LyricLine; placements: ChordPlac
 }
 
 export default function EditorPage({ songId }: { songId: string }) {
+  useSongStoreVersion()
+  const mode = useChordDisplayMode()
   const song = getSong(songId)
 
   // 別の画面に移るときは、再生を止める
@@ -61,6 +68,13 @@ export default function EditorPage({ songId }: { songId: string }) {
       <main className="page-body">
         <AudioPicker songId={song.id} savedFileName={song.audioFileName} />
 
+        <div className="toolbar" style={{ marginBottom: 8 }}>
+          <a className="btn btn-small btn-primary" href={`#/analyze/${encodeURIComponent(song.id)}`}>
+            {song.analysis ? 'コード解析の結果を見る／やり直す' : 'コードを自動解析する'}
+          </a>
+          <ChordModeSwitch />
+        </div>
+
         <div className="toolbar">
           <button className="btn btn-small" disabled title="STEP 7で対応">
             ↶ 元に戻す
@@ -88,7 +102,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                     </div>
                   )
                 }
-                return <LyricRow key={line.id} line={line} placements={byLine.get(line.id) ?? []} />
+                return <LyricRow key={line.id} line={line} placements={byLine.get(line.id) ?? []} mode={mode} />
               })
             ) : (
               <p className="hint">歌詞がありません。</p>
@@ -96,6 +110,20 @@ export default function EditorPage({ songId }: { songId: string }) {
           </section>
 
           <aside className="side-panel stack">
+            <div className="card">
+              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>解析されたコード進行</h2>
+              {song.analysis ? (
+                <>
+                  <p className="prog">{progressionText(song.analysis.segments, (l) => formatChord(l, mode)) || '（なし）'}</p>
+                  <p className="hint" style={{ marginTop: 6 }}>
+                    {formatClock(song.analysis.durationSec)}の曲／{song.analysis.segments.length}区間／要確認{' '}
+                    {song.analysis.segments.filter(isLowConfidence).length}か所。歌詞への割り当ては、STEP 5で対応します。
+                  </p>
+                </>
+              ) : (
+                <div className="placeholder">まだ解析していません。上の「コードを自動解析する」から始められます</div>
+              )}
+            </div>
             <div className="card">
               <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>コードダイアグラム</h2>
               <div className="placeholder">コードの押さえ方の表示は、STEP 8で対応します</div>
