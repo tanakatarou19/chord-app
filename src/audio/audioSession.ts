@@ -41,6 +41,7 @@ function setState(patch: Partial<AudioState>) {
 
 let audio: HTMLAudioElement | null = null
 let objectUrl: string | null = null
+let currentFile: File | null = null // 解析のために、読み込み中のファイルへの参照だけ持つ（メモリ上のみ。保存はしない）
 let rafId = 0
 let lastTick = 0
 
@@ -145,6 +146,7 @@ function getAudio(): HTMLAudioElement {
 }
 
 function releaseCurrent() {
+  currentFile = null
   stopTick()
   const url = objectUrl
   objectUrl = null // 先に空にして、外したときの不要なイベントを無視できるようにする
@@ -166,6 +168,7 @@ export function loadAudio(songId: string, file: File) {
     return
   }
   const el = getAudio()
+  currentFile = file
   objectUrl = URL.createObjectURL(file)
   setState({ ...base, status: 'loading', errorMessage: null })
   el.src = objectUrl
@@ -219,6 +222,11 @@ function subscribe(listener: () => void) {
   return () => {
     listeners.delete(listener)
   }
+}
+
+// その曲の音声ファイルを、解析のために取り出す（読み込めているときだけ）
+export function getLoadedAudioFile(songId: string): File | null {
+  return state.songId === songId && state.status === 'ready' ? currentFile : null
 }
 
 // 現在の状態をそのまま読む（動作確認用）

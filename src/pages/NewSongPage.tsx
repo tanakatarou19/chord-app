@@ -17,11 +17,11 @@ export default function NewSongPage() {
     setAudioFile(file && !problem ? file : null)
   }
 
-  function onOpenEditor() {
+  function create(next: 'song' | 'analyze') {
     const song = createDraft({ title, lyricsText: lyrics, audioFileName: audioFile?.name ?? null })
-    // 音声は、曲データには入れず、再生用にメモリ上へ渡すだけ（保存はしません）
+    // 音声は、曲データには入れず、再生・解析用にメモリ上へ渡すだけ（保存はしません）
     if (audioFile) loadAudio(song.id, audioFile)
-    navigate(`/song/${encodeURIComponent(song.id)}`)
+    navigate(`/${next}/${encodeURIComponent(song.id)}`)
   }
 
   return (
@@ -29,7 +29,7 @@ export default function NewSongPage() {
       <PageHeader title="新しい曲を作成" backHref="#/" />
       <main className="page-body">
         <p className="notice" style={{ marginBottom: 18 }}>
-          STEP 2：音声の再生まで使えます。解析と、曲データの保存は、このあとのSTEPで対応します。
+          STEP 3：音声の再生と、コードの自動解析まで使えます。曲データの保存は、このあとのSTEPで対応します。
         </p>
 
         <label className="field">
@@ -66,11 +66,11 @@ export default function NewSongPage() {
         </label>
 
         <div className="stack">
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={onOpenEditor}>
+          <button className="btn" style={{ width: '100%' }} onClick={() => create('song')}>
             編集画面を開く（画面の確認用）
           </button>
-          <button className="btn" style={{ width: '100%' }} disabled title="STEP 3以降で対応">
-            解析開始（まだ使えません）
+          <button className="btn btn-primary" style={{ width: '100%' }} disabled={!audioFile} onClick={() => create('analyze')}>
+            コード解析へ進む{audioFile ? '' : '（音声ファイルを選ぶと押せます）'}
           </button>
           <a className="btn" style={{ width: '100%' }} href="#/">
             キャンセル

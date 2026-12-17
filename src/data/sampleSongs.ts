@@ -20,6 +20,7 @@ export const sampleSongs: Song[] = [
       { id: 'l7', kind: 'lyric', text: 'この道の先に待つ景色へ' },
       { id: 'l8', kind: 'lyric', text: 'Sing along, 声を重ねて' },
     ],
+    analysis: null,
     placements: [
       { id: 'p1', lineId: 'l2', offset: 0, chord: 'C' },
       { id: 'p2', lineId: 'l2', offset: 5, chord: 'D' },
@@ -45,6 +46,7 @@ export const sampleSongs: Song[] = [
       { id: 'l1', kind: 'section', text: 'Intro' },
       { id: 'l2', kind: 'lyric', text: '（歌詞はまだありません）' },
     ],
+    analysis: null,
     placements: [],
   },
 ]

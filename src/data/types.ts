@@ -16,6 +16,30 @@ export interface ChordPlacement {
   chord: string
 }
 
+// 解析で見つかった「この時間は、このコード」という区間
+export interface ChordSegmentData {
+  id: string
+  start: number // 秒
+  end: number // 秒
+  label: string // AIの答えのままの表記（例：Em7）。画面に出すときに、設定に応じて簡略化する
+  confidence: number | null // AIの確からしさ（0〜1）。手で直したものは null
+  edited: boolean // 手で直した区間か
+}
+
+export interface KeyCandidate {
+  name: string // 例：G、Em
+  score: number
+}
+
+export interface AnalysisData {
+  analyzedAt: string // ISO形式の日時
+  durationSec: number
+  segments: ChordSegmentData[]
+  keyCandidates: KeyCandidate[]
+  key: string | null // 選ばれているキー
+  timing: { decodeSec: number; loadSec: number; cqtSec: number; modelSec: number; heapMb: number | null }
+}
+
 export type SaveState = 'sample' | 'unsaved'
 
 export interface Song {
@@ -28,4 +52,5 @@ export interface Song {
   audioFileName: string | null
   lines: LyricLine[]
   placements: ChordPlacement[]
+  analysis: AnalysisData | null // コード解析の結果（STEP 3。端末への保存はSTEP 9）
 }
