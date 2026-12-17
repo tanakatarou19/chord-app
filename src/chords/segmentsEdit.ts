@@ -91,7 +91,7 @@ export function progressionText(segments: ChordSegmentData[], format: (label: st
   return progressionLabels(segments, format).join(' → ')
 }
 
-export const LOW_CONFIDENCE = 0.6
+export const LOW_CONFIDENCE = 0.4
 
 // AIの確からしさが低い（要確認）区間か
 export function isLowConfidence(seg: ChordSegmentData): boolean {
