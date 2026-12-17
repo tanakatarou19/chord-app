@@ -2,6 +2,8 @@
 // 端末への保存（IndexedDB）は、STEP 9で実装します。
 import { useSyncExternalStore } from 'react'
 import { sampleSongs } from './sampleSongs'
+import { parseLyrics } from '../lyrics/lyricsEdit'
+import { cleanPlacements } from '../lyrics/lyricsEdit'
 import type { AnalysisData, LyricLine, Song } from './types'
 
 let drafts: Song[] = []
@@ -52,6 +54,15 @@ export function updateSong(id: string, patch: Partial<Song>) {
   emit()
 }
 
+// 歌詞の行を差し替える。コードの配置は、新しい行に合わせて整える（外れたコードの数を返す）
+export function setSongLines(id: string, lines: LyricLine[]): number {
+  const song = getSong(id)
+  if (!song) return 0
+  const { placements, dropped } = cleanPlacements(lines, song.placements)
+  updateSong(id, { lines, placements })
+  return dropped
+}
+
 // 解析結果を直す（関数で受け取って、新しい解析結果に置き換える）。キーが変わったら、曲のキーにも反映する
 export function updateAnalysis(id: string, change: (analysis: AnalysisData) => AnalysisData) {
   const song = getSong(id)
@@ -60,21 +71,7 @@ export function updateAnalysis(id: string, change: (analysis: AnalysisData) => A
   updateSong(id, { analysis, key: analysis.key })
 }
 
-// 歌詞のテキストを行ごとに分ける。[Verse 1] のような見出し行は、見出しとして扱う（簡易版。本格的な認識はSTEP 4）
-export function parseLyrics(text: string): LyricLine[] {
-  const rows = text.replace(/\r\n?/g, '\n').split('\n').map((row) => row.replace(/\s+$/, ''))
-  while (rows.length > 0 && rows[0] === '') rows.shift()
-  while (rows.length > 0 && rows[rows.length - 1] === '') rows.pop()
-  const lines: LyricLine[] = []
-  rows.forEach((row, index) => {
-    const id = `l${index + 1}`
-    const heading = /^\s*[[［【](.+?)[\]］】]\s*$/.exec(row)
-    if (heading) lines.push({ id, kind: 'section', text: heading[1].trim() })
-    else if (row === '') lines.push({ id, kind: 'blank', text: '' })
-    else lines.push({ id, kind: 'lyric', text: row })
-  })
-  return lines
-}
+export { parseLyrics }
 
 export function createDraft(input: {
   title: string

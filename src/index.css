@@ -460,3 +460,29 @@ label.field > .label {
   opacity: 0.5;
   pointer-events: none;
 }
+
+/* ---- STEP 4：歌詞の編集 ---- */
+.line-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.line-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.line-row select {
+  min-height: 44px;
+  font-size: 16px;
+}
+.line-text {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+textarea.input {
+  font-size: 16px;
+}
