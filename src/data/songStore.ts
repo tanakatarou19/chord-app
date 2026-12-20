@@ -68,6 +68,10 @@ export function setSongLines(id: string, lines: LyricLine[]): number {
   return dropped
 }
 
+export function setPlacements(id: string, placements: Song['placements']) {
+  updateSong(id, { placements })
+}
+
 export function setAlignment(id: string, alignment: AlignmentData | null) {
   updateSong(id, { alignment })
 }

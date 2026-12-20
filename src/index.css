@@ -528,3 +528,21 @@ textarea.input {
   flex: 1 1 160px;
   word-break: break-word;
 }
+
+/* ---- STEP 6：コードの自動配置 ---- */
+.chord-low {
+  text-decoration: underline dashed;
+  text-underline-offset: 3px;
+}
+.place-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.place-line {
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+  word-break: break-word;
+}

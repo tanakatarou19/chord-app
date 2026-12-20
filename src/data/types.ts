@@ -14,6 +14,9 @@ export interface ChordPlacement {
   lineId: string
   offset: number // 行内の何文字目か（0から。サロゲートペアは1文字として数える）
   chord: string
+  time?: number // 対応する音声の時間（秒）。自動配置のときに記録する
+  source?: 'auto' | 'manual' // 自動で置いたコードか、手で置いた（直した）コードか。未指定は手で置いたもの
+  uncertain?: boolean // 解析の確からしさが低いコード（要確認）
 }
 
 // 解析で見つかった「この時間は、このコード」という区間

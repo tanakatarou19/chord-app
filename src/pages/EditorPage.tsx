@@ -4,6 +4,7 @@ import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
 import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
+import PlacementPanel from '../components/PlacementPanel'
 import LyricsEditor from '../components/LyricsEditor'
 import { isRecognizedSection } from '../lyrics/sections'
 import ChordModeSwitch from '../components/ChordModeSwitch'
@@ -17,8 +18,8 @@ import type { ChordPlacement, LyricLine } from '../data/types'
 // 歌詞の1行。コードは「その行の何文字目か」を基準に、文字のすぐ上へ置く（画面の座標では持たない）
 function LyricRow({ line, placements, mode }: { line: LyricLine; placements: ChordPlacement[]; mode: ChordDisplayMode }) {
   const chars = Array.from(line.text)
-  const byOffset = new Map<number, string[]>()
-  for (const p of placements) byOffset.set(p.offset, [...(byOffset.get(p.offset) ?? []), p.chord])
+  const byOffset = new Map<number, ChordPlacement[]>()
+  for (const p of placements) byOffset.set(p.offset, [...(byOffset.get(p.offset) ?? []), p])
   const maxOffset = placements.reduce((m, p) => Math.max(m, p.offset), -1)
   const count = Math.max(chars.length, maxOffset + 1)
   const cells = Array.from({ length: count }, (_, i) => chars[i] ?? '\u3000')
@@ -26,9 +27,9 @@ function LyricRow({ line, placements, mode }: { line: LyricLine; placements: Cho
     <div className="lyric-line">
       {cells.map((ch, i) => (
         <span className="ch" key={i}>
-          {byOffset.get(i)?.map((chord, k) => (
-            <span className="chord" key={k}>
-              {formatChord(chord, mode)}
+          {byOffset.get(i)?.map((p, k) => (
+            <span className={`chord${p.uncertain ? ' chord-low' : ''}`} key={k} title={p.uncertain ? '解析の確からしさが低いコード（要確認）' : undefined}>
+              {formatChord(p.chord, mode)}
             </span>
           ))}
           {ch}
@@ -116,6 +117,7 @@ export default function EditorPage({ songId }: { songId: string }) {
           </section>
 
           <aside className="side-panel stack">
+            <PlacementPanel songId={song.id} />
             <details className="card">
               <summary>歌詞・見出しを編集する</summary>
               <div style={{ marginTop: 10 }}>
