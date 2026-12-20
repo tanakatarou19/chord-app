@@ -14,7 +14,7 @@ export default function PlacementPanel({ songId }: { songId: string }) {
   const audio = useAudioSession()
   const mode = useChordDisplayMode()
   const song = getSong(songId)
-  const [headEvery, setHeadEvery] = useState(false)
+  const [headEvery, setHeadEvery] = useState(true)
   const [message, setMessage] = useState<string | null>(null)
   if (!song) return null
 
