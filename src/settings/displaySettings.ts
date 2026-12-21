@@ -2,6 +2,7 @@
 // この端末のブラウザに、設定の値だけを控えます（曲データや音声ではありません）
 import { useSyncExternalStore } from 'react'
 import type { ChordDisplayMode } from '../chords/chordNames'
+import type { ChordBasis } from '../chords/transpose'
 
 const STORAGE_KEY = 'chordApp.chordDisplayMode'
 
@@ -42,5 +43,38 @@ export function useChordDisplayMode(): ChordDisplayMode {
     subscribe,
     () => mode,
     () => mode,
+  )
+}
+
+// 歌詞の上に出すコード：押さえる形（カポ基準）／鳴るコード（実音）
+const BASIS_KEY = 'chordApp.chordBasis'
+function readBasis(): ChordBasis {
+  try {
+    return localStorage.getItem(BASIS_KEY) === 'sound' ? 'sound' : 'shape'
+  } catch {
+    return 'shape'
+  }
+}
+let basis: ChordBasis = readBasis()
+const basisListeners = new Set<() => void>()
+export function setChordBasis(next: ChordBasis) {
+  basis = next
+  try {
+    localStorage.setItem(BASIS_KEY, next)
+  } catch {
+    // 控えられなくても、この画面を開いている間は設定が効く
+  }
+  for (const l of basisListeners) l()
+}
+export function useChordBasis(): ChordBasis {
+  return useSyncExternalStore(
+    (l) => {
+      basisListeners.add(l)
+      return () => {
+        basisListeners.delete(l)
+      }
+    },
+    () => basis,
+    () => basis,
   )
 }

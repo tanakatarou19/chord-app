@@ -11,6 +11,7 @@ export default function ChordVoicingCard({
   saved,
   size = 120,
   compact = false,
+  caption,
 }: {
   songId: string
   chord: string // 実際のコード名（Em7 など。表示設定にかかわらず元の名前）
@@ -18,6 +19,7 @@ export default function ChordVoicingCard({
   saved: string | undefined
   size?: number
   compact?: boolean // 横並びの小さい表示（画面の上に固定する用）
+  caption?: string // 移調・カポのときの説明（元のコード／鳴るコード／押さえる形）
 }) {
   const result = useMemo(() => voicingsFor(chord), [chord])
   const { voicing, index } = pickVoicing(result, saved)
@@ -56,6 +58,7 @@ export default function ChordVoicingCard({
         <div className="voicing-compact-text">
           <strong className="voicing-name">{displayName}</strong>
           <div className="voicing-kind">{voicing.label}</div>
+          {caption && <div className="voicing-caption">{caption}</div>}
           {result.substituted && <div className="hint voicing-sub">近い形「{result.usedChord}」を表示</div>}
           {switcher}
         </div>

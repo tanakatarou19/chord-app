@@ -200,3 +200,8 @@ export function setFingering(id: string, chord: string, key: string | null) {
   else next[chord] = key
   updateSong(id, { fingerings: next })
 }
+
+// 移調（半音）とカポの設定を保存する。元のコードは書き換えない
+export function setPlaySettings(id: string, patch: { transpose?: number; capo?: number }) {
+  updateSong(id, patch)
+}

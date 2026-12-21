@@ -13,20 +13,24 @@ import PlacementPanel from '../components/PlacementPanel'
 import LyricsEditor from '../components/LyricsEditor'
 import ChordModeSwitch from '../components/ChordModeSwitch'
 import ChordVoicingCard from '../components/ChordVoicingCard'
+import KeyCapoPanel from '../components/KeyCapoPanel'
+import { isDefaultSettings, shapeChord, soundChord, soundKey, type PlaySettings } from '../chords/transpose'
 import { NO_CHORD_LABEL, formatChord } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
 import { canRedo, canUndo, getSong, redo, setPlacements, undo, useSongStoreVersion } from '../data/songStore'
-import { useChordDisplayMode } from '../settings/displaySettings'
+import { useChordBasis, useChordDisplayMode } from '../settings/displaySettings'
 import { formatClock } from '../utils/time'
 
 export default function EditorPage({ songId }: { songId: string }) {
   useSongStoreVersion()
   const mode = useChordDisplayMode()
+  const basis = useChordBasis()
   const audio = useAudioSession()
   const song = getSong(songId)
   const [editing, setEditing] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
   const [autoScroll, setAutoScroll] = useState(true)
+  const [showKeyPanel, setShowKeyPanel] = useState(false)
   const [hideDiagram, setHideDiagram] = useState(false)
   const [focusChord, setFocusChord] = useState<string | null>(null) // 押さえ方を見たいコード（タップ・選択したもの）
 
@@ -92,6 +96,23 @@ export default function EditorPage({ songId }: { songId: string }) {
     return out
   }, [song])
 
+  // 重み付きの使用コード（おすすめカポの計算用）
+  const usedWeighted = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const p of song?.placements ?? []) if (p.chord !== NO_CHORD_LABEL && p.chord !== '?') m.set(p.chord, (m.get(p.chord) ?? 0) + 1)
+    return [...m.entries()].map(([chord, weight]) => ({ chord, weight }))
+  }, [song?.placements])
+
+  // 移調・カポの設定。元のコードは変えず、表示のときだけ変換する
+  const settings: PlaySettings = { key: song?.key ?? null, transpose: song?.transpose ?? 0, capo: song?.capo ?? 0 }
+  const convert = useMemo(() => {
+    const st: PlaySettings = { key: song?.key ?? null, transpose: song?.transpose ?? 0, capo: song?.capo ?? 0 }
+    if (isDefaultSettings(st)) return undefined
+    return basis === 'shape' ? (c: string) => shapeChord(c, st) : (c: string) => soundChord(c, st)
+  }, [song?.key, song?.transpose, song?.capo, basis])
+  // 編集中は、元のコードのまま見せる（コード名を直すときに、混乱しないように）
+  const sheetConvert = editing ? undefined : convert
+
   const commit = useCallback(
     (change: (cur: NonNullable<ReturnType<typeof getSong>>) => ReturnType<typeof movePlacement>) => {
       const cur = getSong(songId)
@@ -155,6 +176,19 @@ export default function EditorPage({ songId }: { songId: string }) {
   const chordOf = (id: string | null) => (id ? (song.placements.find((p) => p.id === id)?.chord ?? null) : null)
   // 図を出すコード：再生中は、いま鳴っているコード／編集中は、選んだコード／それ以外は、最後にタップしたコード
   const shownChord = (mine && audio.playing ? chordOf(nowChord) : null) ?? chordOf(selId) ?? focusChord ?? chordOf(nowChord) ?? usedChords[0] ?? null
+  const shownShape = shownChord ? shapeChord(shownChord, settings) : null
+  const shownCaption =
+    shownChord && !isDefaultSettings(settings)
+      ? `元 ${formatChord(shownChord, mode)}／鳴る ${formatChord(soundChord(shownChord, settings), mode)}／押さえる ${formatChord(shapeChord(shownChord, settings), mode)}${settings.capo ? `（カポ${settings.capo}）` : ''}`
+      : undefined
+  const gridChords = (() => {
+    const out: string[] = []
+    for (const c of usedChords) {
+      const sh = shapeChord(c, settings)
+      if (!out.includes(sh)) out.push(sh)
+    }
+    return out
+  })()
   const nextChord = (() => {
     if (!sync || !mine || !audio.playing || !nowChord) return null
     const i = sync.chordTimes.findIndex((c) => c.id === nowChord)
@@ -198,35 +232,39 @@ export default function EditorPage({ songId }: { songId: string }) {
             <input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />
             再生に合わせてスクロール
           </label>
-          <button className="btn btn-small" disabled title="STEP 8で対応">
+          <button className={`btn btn-small${showKeyPanel ? ' btn-primary' : ''}`} aria-expanded={showKeyPanel} onClick={() => setShowKeyPanel((v) => !v)}>
             キー：{song.key ?? '未設定'}
+            {settings.transpose !== 0 && soundKey(settings) ? ` → ${soundKey(settings)}` : ''}
           </button>
-          <button className="btn btn-small" disabled title="STEP 8で対応">
+          <button className={`btn btn-small${showKeyPanel ? ' btn-primary' : ''}`} aria-expanded={showKeyPanel} onClick={() => setShowKeyPanel((v) => !v)}>
             カポ：{song.capo === 0 ? 'なし' : `${song.capo}フレット`}
           </button>
         </div>
+
+        {showKeyPanel && <KeyCapoPanel song={song} basis={basis} usedChords={usedWeighted} editing={editing} />}
 
         {shownChord && (
           <div className="card voicing-focus" aria-live="polite">
             <div className="voicing-focus-head">
               <span className="hint">
                 {mine && audio.playing ? 'いまのコード' : editing && selId ? '選んだコード' : 'コードの押さえ方'}
-                {nextChord ? `　次：${formatChord(nextChord, mode)}` : ''}
+                {nextChord ? `　次：${formatChord(sheetConvert ? sheetConvert(nextChord) : nextChord, mode)}` : ''}
               </span>
               <button className="btn btn-small" aria-expanded={!hideDiagram} onClick={() => setHideDiagram((v) => !v)}>
                 {hideDiagram ? '図を出す' : '図をたたむ'}
               </button>
             </div>
             {hideDiagram ? (
-              <strong className="voicing-name">{formatChord(shownChord, mode)}</strong>
+              <strong className="voicing-name">{formatChord(shownShape ?? shownChord, mode)}</strong>
             ) : (
               <ChordVoicingCard
                 compact
                 songId={song.id}
-                chord={shownChord}
-                displayName={formatChord(shownChord, mode)}
-                saved={song.fingerings?.[shownChord]}
+                chord={shownShape ?? shownChord}
+                displayName={formatChord(shownShape ?? shownChord, mode)}
+                saved={song.fingerings?.[shownShape ?? shownChord]}
                 size={76}
+                caption={shownCaption}
               />
             )}
           </div>
@@ -238,6 +276,7 @@ export default function EditorPage({ songId }: { songId: string }) {
               lines={song.lines}
               placements={song.placements}
               mode={mode}
+              convert={sheetConvert}
               editing={editing}
               selection={selection}
               currentLineId={nowLine}
@@ -312,7 +351,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                 <div className="placeholder">コードを置くと、ここに押さえ方が並びます</div>
               ) : (
                 <div className="voicing-grid">
-                  {usedChords.map((c) => (
+                  {gridChords.map((c) => (
                     <ChordVoicingCard key={c} songId={song.id} chord={c} displayName={formatChord(c, mode)} saved={song.fingerings?.[c]} size={100} />
                   ))}
                 </div>

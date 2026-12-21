@@ -9,6 +9,7 @@ interface Props {
   lines: LyricLine[]
   placements: ChordPlacement[]
   mode: ChordDisplayMode
+  convert?: (chord: string) => string // 表示のときだけ、コード名を変える（移調・カポ）。元のデータは変えない
   editing: boolean
   selection: Selection
   currentLineId: string | null
@@ -160,7 +161,7 @@ function ChordSheetInner(props: Props) {
                         }}
                         {...chordHandlers(p)}
                       >
-                        {formatChord(p.chord, mode)}
+                        {formatChord(props.convert ? props.convert(p.chord) : p.chord, mode)}
                       </span>
                     )
                   })}
