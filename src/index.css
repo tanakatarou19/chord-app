@@ -546,3 +546,74 @@ textarea.input {
   margin-bottom: 4px;
   word-break: break-word;
 }
+
+/* ---- STEP 7：コード譜の編集 ---- */
+.lyrics-editing .lyric-line {
+  line-height: 3.4;
+}
+.chord-edit {
+  touch-action: none; /* 指でコードを動かすとき、画面がスクロールしないようにする */
+  cursor: grab;
+  padding: 5px 8px 3px;
+  margin-left: -8px;
+  border-radius: 8px;
+  background: var(--accent-bg);
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: 1;
+}
+.chord-selected {
+  outline: 2px solid var(--chord);
+  background: var(--surface);
+}
+.chord-dragging {
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+}
+.chord-now {
+  background: var(--chord);
+  color: var(--surface);
+  border-radius: 6px;
+  padding: 1px 5px;
+  margin-left: -5px;
+}
+.lyric-line-now {
+  background: var(--accent-bg);
+  border-radius: 8px;
+}
+.ch-caret {
+  background: var(--accent-bg);
+  border-bottom: 3px solid var(--accent);
+}
+.ch-target {
+  background: var(--chord);
+  color: var(--surface);
+  border-radius: 4px;
+}
+.lyrics-editing .ch {
+  cursor: pointer;
+  min-width: 0.9em;
+}
+.edit-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  z-index: 9;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: 10px 14px;
+  background: var(--surface);
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.18);
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chip {
+  min-width: 52px;
+  font-weight: 700;
+}

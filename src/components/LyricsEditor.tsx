@@ -17,14 +17,14 @@ export default function LyricsEditor({ songId }: { songId: string }) {
     return dropped === 0 || window.confirm(`この変更で、歌詞の上のコード ${dropped} 個が外れます。続けますか？`)
   }
 
-  function apply(next: LyricLine[]) {
+  function apply(next: LyricLine[], coalesceKey?: string) {
     const { dropped } = cleanPlacements(next, song!.placements)
     if (!confirmDrop(dropped)) return
-    setSongLines(songId, next)
+    setSongLines(songId, next, coalesceKey)
   }
 
   function setLine(id: string, patch: Partial<LyricLine>) {
-    apply(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)))
+    apply(lines.map((l) => (l.id === id ? { ...l, ...patch } : l)), 'text' in patch ? `text:${id}` : undefined)
   }
 
   function changeKind(l: LyricLine, kind: LyricLine['kind']) {

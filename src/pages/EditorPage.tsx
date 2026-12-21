@@ -1,51 +1,127 @@
-import { useEffect } from 'react'
-import { pauseAudio } from '../audio/audioSession'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { getCurrentTime, pauseAudio, playAudio, seekTo, useAudioSession } from '../audio/audioSession'
+import ChordSheet, { type Selection } from '../components/ChordSheet'
+import ChordEditPanel from '../components/ChordEditPanel'
+import { addPlacement, deletePlacement, movePlacement, nudgePlacement, renamePlacement } from '../edit/placementEdit'
+import { buildPlaySync, currentChordId, currentLineId } from '../edit/playSync'
+import { diatonicChords } from '../chords/keyEstimate'
 import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
 import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
 import PlacementPanel from '../components/PlacementPanel'
 import LyricsEditor from '../components/LyricsEditor'
-import { isRecognizedSection } from '../lyrics/sections'
 import ChordModeSwitch from '../components/ChordModeSwitch'
-import { formatChord, type ChordDisplayMode } from '../chords/chordNames'
+import { NO_CHORD_LABEL, formatChord } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
-import { getSong, useSongStoreVersion } from '../data/songStore'
+import { canRedo, canUndo, getSong, redo, setPlacements, undo, useSongStoreVersion } from '../data/songStore'
 import { useChordDisplayMode } from '../settings/displaySettings'
 import { formatClock } from '../utils/time'
-import type { ChordPlacement, LyricLine } from '../data/types'
-
-// 歌詞の1行。コードは「その行の何文字目か」を基準に、文字のすぐ上へ置く（画面の座標では持たない）
-function LyricRow({ line, placements, mode }: { line: LyricLine; placements: ChordPlacement[]; mode: ChordDisplayMode }) {
-  const chars = Array.from(line.text)
-  const byOffset = new Map<number, ChordPlacement[]>()
-  for (const p of placements) byOffset.set(p.offset, [...(byOffset.get(p.offset) ?? []), p])
-  const maxOffset = placements.reduce((m, p) => Math.max(m, p.offset), -1)
-  const count = Math.max(chars.length, maxOffset + 1)
-  const cells = Array.from({ length: count }, (_, i) => chars[i] ?? '\u3000')
-  return (
-    <div className="lyric-line">
-      {cells.map((ch, i) => (
-        <span className="ch" key={i}>
-          {byOffset.get(i)?.map((p, k) => (
-            <span className={`chord${p.uncertain ? ' chord-low' : ''}`} key={k} title={p.uncertain ? '解析の確からしさが低いコード（要確認）' : undefined}>
-              {formatChord(p.chord, mode)}
-            </span>
-          ))}
-          {ch}
-        </span>
-      ))}
-    </div>
-  )
-}
 
 export default function EditorPage({ songId }: { songId: string }) {
   useSongStoreVersion()
   const mode = useChordDisplayMode()
+  const audio = useAudioSession()
   const song = getSong(songId)
+  const [editing, setEditing] = useState(false)
+  const [selection, setSelection] = useState<Selection>(null)
+  const [autoScroll, setAutoScroll] = useState(true)
 
   // 別の画面に移るときは、再生を止める
   useEffect(() => () => pauseAudio(), [])
+
+  // キーボード：Ctrl+Z で元に戻す、Ctrl+Y（または Ctrl+Shift+Z）でやり直す（PC）
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey)) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) {
+        e.preventDefault()
+        undo(songId)
+      } else if (k === 'y' || (k === 'z' && e.shiftKey)) {
+        e.preventDefault()
+        redo(songId)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [songId])
+
+  // 歌詞の文字をタップしたとき、その文字が、下に出る操作パネルに隠れないようにスクロールする
+  const caretKey = selection?.type === 'caret' ? `${selection.lineId}:${selection.offset}` : null
+  useEffect(() => {
+    if (!caretKey) return
+    const el = document.querySelector<HTMLElement>('.ch-caret')
+    if (!el) return
+    const sheet = document.querySelector<HTMLElement>('.edit-sheet')
+    const player = document.querySelector<HTMLElement>('.player')
+    const limit = window.innerHeight - (sheet?.offsetHeight ?? 0) - (player?.offsetHeight ?? 0) - 12
+    const bottom = el.getBoundingClientRect().bottom
+    if (bottom > limit) window.scrollBy({ top: bottom - limit + 24, behavior: 'smooth' })
+  }, [caretKey])
+
+  const mine = audio.songId === songId && audio.status === 'ready'
+  const sync = useMemo(() => (song ? buildPlaySync(song) : null), [song])
+  const nowLine = mine && sync ? currentLineId(sync, audio.currentTime) : null
+  const nowChord = mine && sync ? currentChordId(sync, audio.currentTime) : null
+
+  const candidates = useMemo(() => {
+    if (!song) return []
+    const count = new Map<string, number>()
+    for (const p of song.placements) count.set(p.chord, (count.get(p.chord) ?? 0) + 2)
+    for (const seg of song.analysis?.segments ?? []) {
+      if (seg.label !== NO_CHORD_LABEL && seg.label !== '?') count.set(seg.label, (count.get(seg.label) ?? 0) + 1)
+    }
+    const used = [...count.entries()].sort((a, b) => b[1] - a[1]).map(([c]) => c)
+    const out: string[] = []
+    for (const c of [...used.slice(0, 8), ...diatonicChords(song.key)]) if (!out.includes(c)) out.push(c)
+    return out.slice(0, 12)
+  }, [song])
+
+  const commit = useCallback(
+    (change: (cur: NonNullable<ReturnType<typeof getSong>>) => ReturnType<typeof movePlacement>) => {
+      const cur = getSong(songId)
+      if (!cur) return false
+      const next = change(cur)
+      if (!next) return false
+      setPlacements(songId, next)
+      return true
+    },
+    [songId],
+  )
+
+  const onMove = useCallback(
+    (id: string, lineId: string, offset: number) => {
+      commit((cur) => movePlacement(cur.placements, cur.lines, id, lineId, offset))
+    },
+    [commit],
+  )
+
+  // 見るだけのとき：行・コードをタップすると、その少し前から再生する（時間が分かっているときだけ）
+  const playFrom = useCallback((t: number | null) => {
+    if (t === null) return
+    seekTo(Math.max(0, t - 0.5))
+    void playAudio()
+  }, [])
+  const onTapLine = useCallback(
+    (lineId: string) => {
+      const cur = getSong(songId)
+      const e = cur?.alignment?.entries.find((x) => x.lineId === lineId)
+      if (e && getCurrentTime() >= 0) playFrom(e.start)
+    },
+    [songId, playFrom],
+  )
+  const onTapChord = useCallback(
+    (id: string) => {
+      const cur = getSong(songId)
+      if (!cur) return
+      const t = buildPlaySync(cur).chordTimes.find((c) => c.id === id)?.t
+      playFrom(t ?? null)
+    },
+    [songId, playFrom],
+  )
 
   if (!song) {
     return (
@@ -61,9 +137,7 @@ export default function EditorPage({ songId }: { songId: string }) {
     )
   }
 
-  const byLine = new Map<string, ChordPlacement[]>()
-  for (const p of song.placements) byLine.set(p.lineId, [...(byLine.get(p.lineId) ?? []), p])
-  const hasLyrics = song.lines.some((l) => l.kind === 'lyric')
+  const selId = selection?.type === 'chord' ? selection.id : null
 
   return (
     <>
@@ -82,12 +156,26 @@ export default function EditorPage({ songId }: { songId: string }) {
         </div>
 
         <div className="toolbar">
-          <button className="btn btn-small" disabled title="STEP 7で対応">
+          <button
+            className={`btn btn-small${editing ? ' btn-primary' : ''}`}
+            aria-pressed={editing}
+            onClick={() => {
+              setEditing((v) => !v)
+              setSelection(null)
+            }}
+          >
+            {editing ? '✔ 編集を終わる' : '✎ コードを編集する'}
+          </button>
+          <button className="btn btn-small" disabled={!canUndo(song.id)} onClick={() => undo(song.id)} aria-label="元に戻す">
             ↶ 元に戻す
           </button>
-          <button className="btn btn-small" disabled title="STEP 7で対応">
+          <button className="btn btn-small" disabled={!canRedo(song.id)} onClick={() => redo(song.id)} aria-label="やり直す">
             ↷ やり直す
           </button>
+          <label className="player-field" style={{ alignSelf: 'center' }}>
+            <input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />
+            再生に合わせてスクロール
+          </label>
           <button className="btn btn-small" disabled title="STEP 8で対応">
             キー：{song.key ?? '未設定'}
           </button>
@@ -97,24 +185,56 @@ export default function EditorPage({ songId }: { songId: string }) {
         </div>
 
         <div className="editor-grid">
-          <section className="card lyrics" aria-label="歌詞とコード">
-            {hasLyrics ? (
-              song.lines.map((line) => {
-                if (line.kind === 'blank') return <div className="blank-line" key={line.id} />
-                if (line.kind === 'section') {
-                  return (
-                    <div key={line.id}>
-                      <span className="section-label">{line.text}</span>
-                      {!isRecognizedSection(line.text) && <span className="badge badge-warn" style={{ marginLeft: 6 }}>未認識</span>}
-                    </div>
-                  )
-                }
-                return <LyricRow key={line.id} line={line} placements={byLine.get(line.id) ?? []} mode={mode} />
-              })
-            ) : (
-              <p className="hint">歌詞がありません。</p>
+          <div>
+            <ChordSheet
+              lines={song.lines}
+              placements={song.placements}
+              mode={mode}
+              editing={editing}
+              selection={selection}
+              currentLineId={nowLine}
+              currentChordId={nowChord}
+              playing={mine && audio.playing}
+              autoScroll={autoScroll}
+              onSelect={setSelection}
+              onMove={onMove}
+              onTapLine={onTapLine}
+              onTapChord={onTapChord}
+            />
+            {editing && (
+              <ChordEditPanel
+                lines={song.lines}
+                placements={song.placements}
+                selection={selection}
+                candidates={candidates}
+                mode={mode}
+                onAdd={(chord) => {
+                  if (selection?.type !== 'caret') return
+                  const sel = selection
+                  let newId: string | null = null
+                  commit((cur) => {
+                    const r = addPlacement(cur.placements, cur.lines, sel.lineId, sel.offset, chord)
+                    newId = r?.id ?? null
+                    return r?.placements ?? null
+                  })
+                  setSelection(newId ? { type: 'chord', id: newId } : selection)
+                }}
+                onRename={(chord) => selId && commit((cur) => renamePlacement(cur.placements, selId, chord))}
+                onDelete={() => {
+                  if (!selId) return
+                  commit((cur) => deletePlacement(cur.placements, selId))
+                  setSelection(null)
+                }}
+                onNudge={(dir) => selId && commit((cur) => nudgePlacement(cur.placements, cur.lines, selId, dir))}
+                onClose={() => setSelection(null)}
+              />
             )}
-          </section>
+            {!editing && (
+              <p className="hint" style={{ marginTop: 8 }}>
+                「コードを編集する」を押すと、コードのドラッグ移動・追加・削除ができます。編集しないときは、歌詞の行やコードをタップすると、その位置から再生します（時間が分かっているときだけ）。
+              </p>
+            )}
+          </div>
 
           <aside className="side-panel stack">
             <PlacementPanel songId={song.id} />
@@ -131,7 +251,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                   <p className="prog">{progressionText(song.analysis.segments, (l) => formatChord(l, mode)) || '（なし）'}</p>
                   <p className="hint" style={{ marginTop: 6 }}>
                     {formatClock(song.analysis.durationSec)}の曲／{song.analysis.segments.length}区間／要確認{' '}
-                    {song.analysis.segments.filter(isLowConfidence).length}か所。歌詞への割り当ては、STEP 5で対応します。
+                    {song.analysis.segments.filter(isLowConfidence).length}か所。
                   </p>
                 </>
               ) : (
@@ -141,10 +261,6 @@ export default function EditorPage({ songId }: { songId: string }) {
             <div className="card">
               <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>コードダイアグラム</h2>
               <div className="placeholder">コードの押さえ方の表示は、STEP 8で対応します</div>
-            </div>
-            <div className="card">
-              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>タイムライン</h2>
-              <div className="placeholder">補助タイムラインは、STEP 7で対応します</div>
             </div>
           </aside>
         </div>

@@ -54,8 +54,85 @@ export function updateSong(id: string, patch: Partial<Song>) {
   emit()
 }
 
+// ---------- 元に戻す／やり直す ----------
+// 歌詞の行とコードの配置の変更を、曲ごとに記録する（メモリ上だけ。最大100回分）
+interface Snapshot {
+  lines: LyricLine[]
+  placements: Song['placements']
+}
+interface History {
+  past: Snapshot[]
+  future: Snapshot[]
+  lastKey: string | null
+  lastAt: number
+}
+const histories = new Map<string, History>()
+const HISTORY_LIMIT = 100
+const COALESCE_MS = 1500
+
+function historyOf(id: string): History {
+  let h = histories.get(id)
+  if (!h) {
+    h = { past: [], future: [], lastKey: null, lastAt: 0 }
+    histories.set(id, h)
+  }
+  return h
+}
+
+// 変更の直前の状態を記録する。同じ coalesceKey の変更が続くとき（文字入力など）は、1回分にまとめる
+function recordHistory(song: Song, coalesceKey?: string) {
+  const h = historyOf(song.id)
+  const now = Date.now()
+  if (coalesceKey && h.lastKey === coalesceKey && now - h.lastAt < COALESCE_MS) {
+    h.lastAt = now
+    h.future = []
+    return
+  }
+  h.past.push({ lines: song.lines, placements: song.placements })
+  if (h.past.length > HISTORY_LIMIT) h.past.shift()
+  h.future = []
+  h.lastKey = coalesceKey ?? null
+  h.lastAt = now
+}
+
+export function canUndo(id: string): boolean {
+  return (histories.get(id)?.past.length ?? 0) > 0
+}
+
+export function canRedo(id: string): boolean {
+  return (histories.get(id)?.future.length ?? 0) > 0
+}
+
+function restore(song: Song, snap: Snapshot) {
+  const lyricIds = new Set(snap.lines.filter((l) => l.kind === 'lyric').map((l) => l.id))
+  const alignment = song.alignment
+    ? { ...song.alignment, entries: song.alignment.entries.filter((e) => lyricIds.has(e.lineId)) }
+    : null
+  updateSong(song.id, { lines: snap.lines, placements: snap.placements, alignment })
+}
+
+export function undo(id: string): boolean {
+  const song = getSong(id)
+  const h = histories.get(id)
+  if (!song || !h || h.past.length === 0) return false
+  h.future.push({ lines: song.lines, placements: song.placements })
+  h.lastKey = null
+  restore(song, h.past.pop()!)
+  return true
+}
+
+export function redo(id: string): boolean {
+  const song = getSong(id)
+  const h = histories.get(id)
+  if (!song || !h || h.future.length === 0) return false
+  h.past.push({ lines: song.lines, placements: song.placements })
+  h.lastKey = null
+  restore(song, h.future.pop()!)
+  return true
+}
+
 // 歌詞の行を差し替える。コードの配置は、新しい行に合わせて整える（外れたコードの数を返す）
-export function setSongLines(id: string, lines: LyricLine[]): number {
+export function setSongLines(id: string, lines: LyricLine[], coalesceKey?: string): number {
   const song = getSong(id)
   if (!song) return 0
   const { placements, dropped } = cleanPlacements(lines, song.placements)
@@ -64,11 +141,15 @@ export function setSongLines(id: string, lines: LyricLine[]): number {
   const alignment = song.alignment
     ? { ...song.alignment, entries: song.alignment.entries.filter((e) => lyricIds.has(e.lineId)) }
     : null
+  recordHistory(song, coalesceKey)
   updateSong(id, { lines, placements, alignment })
   return dropped
 }
 
 export function setPlacements(id: string, placements: Song['placements']) {
+  const song = getSong(id)
+  if (!song) return
+  recordHistory(song)
   updateSong(id, { placements })
 }
 

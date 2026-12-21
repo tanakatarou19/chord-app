@@ -78,3 +78,15 @@ export function estimateKeyFromChords(segments: SegmentLike[]): KeyCandidateResu
   all.sort((a, b) => b.score - a.score)
   return all.slice(0, 3)
 }
+
+// そのキーでよく使うコード（選ぶときの候補）。例：G → G, Am, Bm, C, D, Em
+export function diatonicChords(key: string | null): string[] {
+  if (!key) return []
+  const minor = key.endsWith('m')
+  const tonic = NOTE_NAMES.indexOf(FLAT_TO_SHARP[key.replace(/m$/, '')] ?? key.replace(/m$/, ''))
+  if (tonic < 0) return []
+  const name = (semi: number, suffix: string) => NOTE_NAMES[(tonic + semi) % 12] + suffix
+  return minor
+    ? [name(0, 'm'), name(3, ''), name(5, 'm'), name(7, ''), name(8, ''), name(10, '')]
+    : [name(0, ''), name(2, 'm'), name(4, 'm'), name(5, ''), name(7, ''), name(9, 'm')]
+}
