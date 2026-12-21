@@ -26,17 +26,12 @@ export function buildPlaySync(song: Song): PlaySync {
     const t = estimateTime(p, entries.get(p.lineId), nextStart.get(p.lineId), lineText.get(p.lineId) ?? 1)
     if (t !== null) chordTimes.push({ id: p.id, t })
   }
-  // 行の順に並べたまま、時間が逆戻りしないようにする
-  let prev = -Infinity
-  for (const c of chordTimes) {
-    c.t = Math.max(c.t, prev)
-    prev = c.t
-  }
+  chordTimes.sort((x, y) => x.t - y.t) // 時間の順に並べる
   return { lineStarts, chordTimes }
 }
 
 function estimateTime(p: ChordPlacement, start: number | undefined, next: number | undefined, chars: number): number | null {
-  if (p.source === 'auto' && p.time !== undefined) return p.time
+  if (p.time !== undefined) return p.time // 音声での時間が分かっているコード（自動配置のもの。動かしても、この時間は変わらない）
   if (start === undefined) return null
   const span = next !== undefined && next > start ? Math.min(next - start, 8) : 4
   return start + (p.offset / Math.max(1, chars)) * span
@@ -46,6 +41,11 @@ export function currentLineId(sync: PlaySync, t: number): string | null {
   let id: string | null = null
   for (const l of sync.lineStarts) if (l.start <= t) id = l.lineId
   return id
+}
+
+// いま強調するコードが置かれている行（コードの時間は確かなので、行の開始時間の見積もりより信頼できる）
+export function lineOfPlacement(song: Song, id: string | null): string | null {
+  return id ? (song.placements.find((p) => p.id === id)?.lineId ?? null) : null
 }
 
 export function currentChordId(sync: PlaySync, t: number): string | null {

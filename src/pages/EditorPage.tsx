@@ -3,7 +3,7 @@ import { getCurrentTime, pauseAudio, playAudio, seekTo, useAudioSession } from '
 import ChordSheet, { type Selection } from '../components/ChordSheet'
 import ChordEditPanel from '../components/ChordEditPanel'
 import { addPlacement, deletePlacement, movePlacement, nudgePlacement, renamePlacement } from '../edit/placementEdit'
-import { buildPlaySync, currentChordId, currentLineId } from '../edit/playSync'
+import { buildPlaySync, currentChordId, currentLineId, lineOfPlacement } from '../edit/playSync'
 import { diatonicChords } from '../chords/keyEstimate'
 import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
@@ -64,8 +64,9 @@ export default function EditorPage({ songId }: { songId: string }) {
 
   const mine = audio.songId === songId && audio.status === 'ready'
   const sync = useMemo(() => (song ? buildPlaySync(song) : null), [song])
-  const nowLine = mine && sync ? currentLineId(sync, audio.currentTime) : null
   const nowChord = mine && sync ? currentChordId(sync, audio.currentTime) : null
+  // 強調する行は、いまのコードが置かれている行を優先する。コードがなければ、歌詞の時間（推定）から決める
+  const nowLine = mine && sync && song ? (lineOfPlacement(song, nowChord) ?? currentLineId(sync, audio.currentTime)) : null
 
   const candidates = useMemo(() => {
     if (!song) return []

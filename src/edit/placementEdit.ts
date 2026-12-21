@@ -34,8 +34,11 @@ export function resolveOffset(
 }
 
 function touched(p: ChordPlacement): ChordPlacement {
-  // 位置や名前を手で変えたら、自動配置の記録（時間・要確認）は外す
-  return { id: p.id, lineId: p.lineId, offset: p.offset, chord: p.chord, source: 'manual' }
+  // 手で触ったコードは「手で置いたコード」にする。音声での時間（コードが変わる時刻）は、位置を動かしても変わらないので残す
+  const out: ChordPlacement = { id: p.id, lineId: p.lineId, offset: p.offset, chord: p.chord, source: 'manual' }
+  if (p.time !== undefined) out.time = p.time
+  if (p.uncertain) out.uncertain = true
+  return out
 }
 
 export function movePlacement(
@@ -64,7 +67,7 @@ export function addPlacement(
 }
 
 export function renamePlacement(placements: ChordPlacement[], id: string, chord: string): ChordPlacement[] {
-  return placements.map((p) => (p.id === id ? { ...touched(p), chord } : p))
+  return placements.map((p) => (p.id === id ? { ...touched(p), chord, uncertain: undefined } : p))
 }
 
 export function deletePlacement(placements: ChordPlacement[], id: string): ChordPlacement[] {
