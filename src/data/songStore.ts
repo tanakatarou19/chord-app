@@ -125,6 +125,44 @@ export async function initStore(): Promise<void> {
   emit()
 }
 
+// 同じIDの曲が、すでにあるか（サンプル曲のIDも、衝突として扱う）
+export function hasSongId(id: string): boolean {
+  return drafts.some((d) => d.id === id) || sampleSongs.some((s) => s.id === id)
+}
+
+export type ImportConflict = 'overwrite' | 'copy' | 'skip'
+
+// 読み込んだ曲を、保存する。同じIDの曲があるときは、conflict に従う（上書き／別の曲として追加／読み込まない）
+export function importSongs(songs: Song[], conflict: ImportConflict): { added: number; overwritten: number; copied: number; skipped: number } {
+  const r = { added: 0, overwritten: 0, copied: 0, skipped: 0 }
+  for (const s of songs) {
+    const now = new Date().toISOString()
+    const exists = hasSongId(s.id)
+    const isDraft = drafts.some((d) => d.id === s.id)
+    if (!exists) {
+      drafts = [{ ...s, saveState: 'unsaved', updatedAt: now }, ...drafts]
+      scheduleSave(s.id)
+      r.added += 1
+    } else if (conflict === 'overwrite' && isDraft) {
+      drafts = drafts.map((d) => (d.id === s.id ? { ...s, saveState: 'unsaved' as const, updatedAt: now } : d))
+      histories.delete(s.id)
+      scheduleSave(s.id)
+      r.overwritten += 1
+    } else if (conflict === 'skip') {
+      r.skipped += 1
+    } else {
+      // 別の曲として追加する（サンプル曲のIDと同じときも、ここ）
+      counter += 1
+      const id = `draft-${Date.now()}-${counter}`
+      drafts = [{ ...s, id, title: `${s.title}（コピー）`, saveState: 'unsaved', updatedAt: now }, ...drafts]
+      scheduleSave(id)
+      r.copied += 1
+    }
+  }
+  emit()
+  return r
+}
+
 // 曲を削除する（この端末の保存データも消えます）
 export async function deleteSong(id: string): Promise<void> {
   const t = saveTimers.get(id)

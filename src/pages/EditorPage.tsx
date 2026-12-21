@@ -15,6 +15,7 @@ import LyricsEditor from '../components/LyricsEditor'
 import ChordModeSwitch from '../components/ChordModeSwitch'
 import ChordVoicingCard from '../components/ChordVoicingCard'
 import KeyCapoPanel from '../components/KeyCapoPanel'
+import ExportPanel from '../components/ExportPanel'
 import { isDefaultSettings, shapeChord, soundChord, soundKey, type PlaySettings } from '../chords/transpose'
 import { NO_CHORD_LABEL, formatChord } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
@@ -334,6 +335,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                 <div className="placeholder">まだ解析していません。上の「コードを自動解析する」から始められます</div>
               )}
             </div>
+            <ExportPanel song={song} />
             <div className="card">
               <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>この曲で使うコードの押さえ方</h2>
               {usedChords.length === 0 ? (
