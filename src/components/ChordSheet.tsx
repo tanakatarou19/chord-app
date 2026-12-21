@@ -114,7 +114,7 @@ function ChordSheetInner(props: Props) {
         if (line.kind === 'blank') return <div className="blank-line" key={line.id} />
         if (line.kind === 'section') {
           return (
-            <div key={line.id}>
+            <div key={line.id} className="section-row">
               <span className="section-label">{line.text}</span>
               {!isRecognizedSection(line.text) && (
                 <span className="badge badge-warn" style={{ marginLeft: 6 }}>

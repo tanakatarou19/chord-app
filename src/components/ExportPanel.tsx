@@ -38,6 +38,12 @@ export default function ExportPanel({ song }: { song: Song }) {
           JSON（バックアップ）
         </button>
       </div>
+      <div className="toolbar">
+        <a className="btn btn-small btn-primary" href={`#/print/${encodeURIComponent(song.id)}`}>
+          PDF（印刷用の画面を開く）
+        </a>
+      </div>
+      <p className="hint">PDFは、印刷用の画面で「PDFとして保存」を選んで作ります。</p>
       <p className="hint">JSONには、音声ファイルは入りません（音声のファイル名だけが入ります）。別の端末で読み込んだら、音声ファイルをもう一度選んでください。</p>
     </div>
   )

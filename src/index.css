@@ -657,3 +657,44 @@ textarea.input {
 .kc-select { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
 .key-capo .btn-small { min-height: 40px; }
 .voicing-caption { font-size: 0.75rem; opacity: 0.85; }
+
+/* ---- STEP 9：印刷・PDF用の画面（いつも白い紙の見た目にする） ---- */
+.print-page {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #111111;
+  --muted: #555555;
+  --border: #cccccc;
+  --accent: #26325c;
+  --accent-bg: #e8eaf3;
+  --chord: #b4410c;
+  background: #fff;
+  color: #111;
+  color-scheme: light;
+  min-height: 100vh;
+}
+.print-bar { padding: 12px 14px; border-bottom: 1px solid #ddd; background: #f4f5f9; color: #111; }
+.print-options { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 0.9rem; }
+.print-sheet { padding: 14px 18px 40px; max-width: 900px; margin: 0 auto; }
+.print-sheet h1 { font-size: 1.5rem; margin: 0 0 4px; }
+.print-meta { color: #444; margin: 0 0 10px; font-size: 0.9rem; }
+.print-sheet .lyrics { border: none; box-shadow: none; padding: 0; background: transparent; }
+.print-small .lyrics { font-size: 0.95rem; }
+.print-medium .lyrics { font-size: 1.15rem; }
+.print-large .lyrics { font-size: 1.4rem; }
+.print-cols { column-count: 2; column-gap: 28px; }
+.print-diagrams { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 6px 0 14px; padding-bottom: 8px; border-bottom: 1px solid #ccc; }
+.print-diagram { display: flex; flex-direction: column; align-items: center; font-size: 0.8rem; }
+.print-page .section-row { break-after: avoid; }
+.print-page .lyric-line { break-inside: avoid; }
+.print-page .print-diagram, .print-page .blank-line { break-inside: avoid; }
+@media print {
+  .no-print { display: none !important; }
+  html, body { background: #fff !important; }
+  .print-sheet { padding: 0; max-width: none; }
+  .print-page .section-label { border: 1px solid #888; background: transparent; color: #000; }
+  .print-page .chord { color: #000; }
+  .print-page .chord-low { text-decoration: none; }
+  .print-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 14mm; }
+}
