@@ -27,6 +27,7 @@ export default function EditorPage({ songId }: { songId: string }) {
   const [editing, setEditing] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
   const [autoScroll, setAutoScroll] = useState(true)
+  const [hideDiagram, setHideDiagram] = useState(false)
   const [focusChord, setFocusChord] = useState<string | null>(null) // 押さえ方を見たいコード（タップ・選択したもの）
 
   // 別の画面に移るときは、再生を止める
@@ -207,20 +208,27 @@ export default function EditorPage({ songId }: { songId: string }) {
 
         {shownChord && (
           <div className="card voicing-focus" aria-live="polite">
-            <ChordVoicingCard
-              songId={song.id}
-              chord={shownChord}
-              displayName={formatChord(shownChord, mode)}
-              saved={song.fingerings?.[shownChord]}
-              size={84}
-            />
-            <div className="hint">
-              <div>
+            <div className="voicing-focus-head">
+              <span className="hint">
                 {mine && audio.playing ? 'いまのコード' : editing && selId ? '選んだコード' : 'コードの押さえ方'}
-              </div>
-              {nextChord && <div>次：{formatChord(nextChord, mode)}</div>}
-              {!(mine && audio.playing) && <div>歌詞の上のコードをタップすると、その押さえ方が出ます。</div>}
+                {nextChord ? `　次：${formatChord(nextChord, mode)}` : ''}
+              </span>
+              <button className="btn btn-small" aria-expanded={!hideDiagram} onClick={() => setHideDiagram((v) => !v)}>
+                {hideDiagram ? '図を出す' : '図をたたむ'}
+              </button>
             </div>
+            {hideDiagram ? (
+              <strong className="voicing-name">{formatChord(shownChord, mode)}</strong>
+            ) : (
+              <ChordVoicingCard
+                compact
+                songId={song.id}
+                chord={shownChord}
+                displayName={formatChord(shownChord, mode)}
+                saved={song.fingerings?.[shownChord]}
+                size={76}
+              />
+            )}
           </div>
         )}
 

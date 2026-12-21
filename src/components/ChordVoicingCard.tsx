@@ -10,12 +10,14 @@ export default function ChordVoicingCard({
   displayName,
   saved,
   size = 120,
+  compact = false,
 }: {
   songId: string
   chord: string // 実際のコード名（Em7 など。表示設定にかかわらず元の名前）
   displayName: string
   saved: string | undefined
   size?: number
+  compact?: boolean // 横並びの小さい表示（画面の上に固定する用）
 }) {
   const result = useMemo(() => voicingsFor(chord), [chord])
   const { voicing, index } = pickVoicing(result, saved)
@@ -34,6 +36,32 @@ export default function ChordVoicingCard({
       </div>
     )
   }
+  const switcher = n > 1 && (
+    <div className="voicing-switch">
+      <button className="btn btn-small" onClick={() => go(-1)} aria-label="前の押さえ方">
+        ‹
+      </button>
+      <span>
+        {index + 1} / {n}
+      </span>
+      <button className="btn btn-small" onClick={() => go(1)} aria-label="次の押さえ方">
+        ›
+      </button>
+    </div>
+  )
+  if (compact) {
+    return (
+      <div className="voicing-compact">
+        <ChordDiagram voicing={voicing} name={displayName} size={size} />
+        <div className="voicing-compact-text">
+          <strong className="voicing-name">{displayName}</strong>
+          <div className="voicing-kind">{voicing.label}</div>
+          {result.substituted && <div className="hint voicing-sub">近い形「{result.usedChord}」を表示</div>}
+          {switcher}
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="voicing-card">
       <strong className="voicing-name">{displayName}</strong>
@@ -44,19 +72,7 @@ export default function ChordVoicingCard({
           「{chord}」の図は用意していないので、近い形「{result.usedChord}」の押さえ方を出しています。
         </p>
       )}
-      {n > 1 && (
-        <div className="voicing-switch">
-          <button className="btn btn-small" onClick={() => go(-1)} aria-label="前の押さえ方">
-            ‹
-          </button>
-          <span>
-            {index + 1} / {n}
-          </span>
-          <button className="btn btn-small" onClick={() => go(1)} aria-label="次の押さえ方">
-            ›
-          </button>
-        </div>
-      )}
+      {switcher}
     </div>
   )
 }

@@ -628,9 +628,24 @@ textarea.input {
 .voicing-sub { margin: 0; max-width: 150px; }
 .voicing-switch { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
 .voicing-switch .btn { min-width: 40px; min-height: 36px; }
-.voicing-focus { display: flex; gap: 14px; align-items: center; padding: 8px 12px; margin-bottom: 8px; }
+.voicing-focus { display: flex; margin-bottom: 8px; }
 .voicing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
 .voicing-grid .voicing-card { padding: 6px; border: 1px solid rgba(128,128,128,0.25); border-radius: 8px; }
 .voicing-switch span { white-space: nowrap; }
 .voicing-focus .voicing-card { flex: 0 0 auto; min-width: 120px; }
 .voicing-focus .voicing-sub { max-width: 220px; }
+/* 押さえ方のカードを、スクロールしても画面の上に残す */
+.voicing-focus {
+  position: sticky;
+  top: calc(60px + var(--safe-top));
+  z-index: 9;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px 10px;
+}
+.voicing-focus-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.voicing-focus-head .btn { min-height: 32px; }
+.voicing-compact { display: flex; align-items: center; gap: 12px; }
+.voicing-compact .chord-diagram { margin: 0; flex: 0 0 auto; }
+.voicing-compact-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
