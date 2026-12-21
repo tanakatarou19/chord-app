@@ -164,7 +164,7 @@ export default function AlignPage({ songId }: { songId: string }) {
               <strong>3. 各行の時間（直すところだけ直す）</strong>
               <p className="hint">
                 「手動」は手で合わせた行、「自動」は推定した行です。「要確認」は、手で合わせた行から遠く、ずれている可能性が高い行です。
-                {song.alignment && `　手動 ${manual}行／全${lyricLines.length}行`}
+                {song.alignment && `\u3000手動 ${manual}行／全${lyricLines.length}行`}
               </p>
             </div>
 

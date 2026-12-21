@@ -86,8 +86,7 @@ export default function ChordEditPanel(props: Props) {
     const el = document.querySelector<HTMLElement>('.player')
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => setPlayerH(el.offsetHeight))
-    ro.observe(el)
-    setPlayerH(el.offsetHeight)
+    ro.observe(el) // 観察を始めると、すぐ1回、高さが通知される
     return () => ro.disconnect()
   }, [])
   return (

@@ -51,7 +51,7 @@ export default function NewSongPage() {
           <input className="input" type="file" accept=".mp3,.wav,audio/mpeg,audio/wav" onChange={onSelectAudio} />
           <span className="hint">
             音声ファイルは、この端末の中で使うだけで、アプリには保存されません。
-            {audioFile && `　選択中：${audioFile.name}`}
+            {audioFile && `\u3000選択中：${audioFile.name}`}
           </span>
           {audioProblem && <span className="error-text">{audioProblem}</span>}
         </label>

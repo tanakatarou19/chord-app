@@ -242,7 +242,7 @@ export default function EditorPage({ songId }: { songId: string }) {
             <div className="voicing-focus-head">
               <span className="hint">
                 {mine && audio.playing ? 'いまのコード' : editing && selId ? '選んだコード' : 'コードの押さえ方'}
-                {nextChord ? `　次：${formatChord(sheetConvert ? sheetConvert(nextChord) : nextChord, mode)}` : ''}
+                {nextChord ? `\u3000次：${formatChord(sheetConvert ? sheetConvert(nextChord) : nextChord, mode)}` : ''}
               </span>
               <button className="btn btn-small" aria-expanded={!hideDiagram} onClick={() => setHideDiagram((v) => !v)}>
                 {hideDiagram ? '図を出す' : '図をたたむ'}

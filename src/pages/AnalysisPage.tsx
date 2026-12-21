@@ -28,7 +28,7 @@ function ProgressList({ songId }: { songId: string }) {
               <span>
                 {done ? '✔ ' : active ? '▶ ' : '・'}
                 {text}
-                {active && step !== 'prepare' && step !== 'decode' ? `　${Math.round(job.ratio * 100)}%` : ''}
+                {active && step !== 'prepare' && step !== 'decode' ? `\u3000${Math.round(job.ratio * 100)}%` : ''}
               </span>
               {active && (
                 <progress
@@ -41,7 +41,7 @@ function ProgressList({ songId }: { songId: string }) {
           )
         })}
       </ol>
-      <p className="hint">{job.message}　途中で、画面が数秒止まることがあります。</p>
+      <p className="hint">{job.message}{'\u3000'}途中で、画面が数秒止まることがあります。</p>
     </div>
   )
 }

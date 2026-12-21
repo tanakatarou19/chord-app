@@ -1,5 +1,5 @@
 // 印刷・PDF用の画面。ブラウザの印刷機能で「PDFとして保存」する（アプリの外には何も送りません）
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ChordDiagram from '../components/ChordDiagram'
 import ChordSheet from '../components/ChordSheet'
 import SongNotFound from '../components/SongNotFound'
@@ -12,6 +12,11 @@ import type { ExportBasis } from '../export/textExport'
 import { useChordBasis, useChordDisplayMode } from '../settings/displaySettings'
 
 const noop = () => {}
+
+// ページの題名（PDFの初期のファイル名になる）を変える
+function setDocumentTitle(t: string) {
+  document.title = t
+}
 
 // A4（余白14mm）の中身は 182mm × 269mm。1mm＝約3.78px。ほんの少し余裕を見る
 const PAGE_W_PX = 794 // 紙の幅（210mm）
@@ -49,18 +54,15 @@ export default function PrintPage({ songId }: { songId: string }) {
   useEffect(() => {
     if (!title) return
     const prev = document.title
-    document.title = safeFileName(title)
-    return () => {
-      document.title = prev
-    }
+    setDocumentTitle(safeFileName(title))
+    return () => setDocumentTitle(prev)
   }, [title])
 
-  const st: PlaySettings = { key: song?.key ?? null, transpose: song?.transpose ?? 0, capo: song?.capo ?? 0 }
-  const convert = useMemo(() => {
-    if (chosen === 'original') return undefined
-    const s: PlaySettings = { key: song?.key ?? null, transpose: song?.transpose ?? 0, capo: song?.capo ?? 0 }
-    return chosen === 'shape' ? (c: string) => shapeChord(c, s) : (c: string) => soundChord(c, s)
-  }, [chosen, song?.key, song?.transpose, song?.capo])
+  const songKey = song?.key ?? null
+  const songTranspose = song?.transpose ?? 0
+  const songCapo = song?.capo ?? 0
+  const st: PlaySettings = { key: songKey, transpose: songTranspose, capo: songCapo }
+  const convert = chosen === 'original' ? undefined : chosen === 'shape' ? (c: string) => shapeChord(c, st) : (c: string) => soundChord(c, st)
 
   // 画面が狭いときは、紙の見た目を縮めて見せる（印刷には影響しない）
   useEffect(() => {

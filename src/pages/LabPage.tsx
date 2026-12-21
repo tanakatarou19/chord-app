@@ -350,7 +350,7 @@ export default function LabPage() {
                 onChange={(e) => setRangeStart(Number(e.target.value))}
                 style={numberStyle}
               />
-              秒　終了
+              秒{'\u3000'}終了
               <input
                 type="number"
                 min={0}
