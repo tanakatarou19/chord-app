@@ -12,6 +12,7 @@ import SaveBadge from '../components/SaveBadge'
 import PlacementPanel from '../components/PlacementPanel'
 import LyricsEditor from '../components/LyricsEditor'
 import ChordModeSwitch from '../components/ChordModeSwitch'
+import ChordVoicingCard from '../components/ChordVoicingCard'
 import { NO_CHORD_LABEL, formatChord } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
 import { canRedo, canUndo, getSong, redo, setPlacements, undo, useSongStoreVersion } from '../data/songStore'
@@ -26,6 +27,7 @@ export default function EditorPage({ songId }: { songId: string }) {
   const [editing, setEditing] = useState(false)
   const [selection, setSelection] = useState<Selection>(null)
   const [autoScroll, setAutoScroll] = useState(true)
+  const [focusChord, setFocusChord] = useState<string | null>(null) // 押さえ方を見たいコード（タップ・選択したもの）
 
   // 別の画面に移るときは、再生を止める
   useEffect(() => () => pauseAudio(), [])
@@ -81,6 +83,14 @@ export default function EditorPage({ songId }: { songId: string }) {
     return out.slice(0, 12)
   }, [song])
 
+  // この曲で実際に置かれているコード（出てきた順、重複なし）
+  const usedChords = useMemo(() => {
+    const out: string[] = []
+    if (!song) return out
+    for (const p of song.placements) if (p.chord !== NO_CHORD_LABEL && p.chord !== '?' && !out.includes(p.chord)) out.push(p.chord)
+    return out
+  }, [song])
+
   const commit = useCallback(
     (change: (cur: NonNullable<ReturnType<typeof getSong>>) => ReturnType<typeof movePlacement>) => {
       const cur = getSong(songId)
@@ -119,6 +129,8 @@ export default function EditorPage({ songId }: { songId: string }) {
       const cur = getSong(songId)
       if (!cur) return
       const t = buildPlaySync(cur).chordTimes.find((c) => c.id === id)?.t
+      const chord = cur.placements.find((p) => p.id === id)?.chord
+      if (chord) setFocusChord(chord)
       playFrom(t ?? null)
     },
     [songId, playFrom],
@@ -139,6 +151,14 @@ export default function EditorPage({ songId }: { songId: string }) {
   }
 
   const selId = selection?.type === 'chord' ? selection.id : null
+  const chordOf = (id: string | null) => (id ? (song.placements.find((p) => p.id === id)?.chord ?? null) : null)
+  // 図を出すコード：再生中は、いま鳴っているコード／編集中は、選んだコード／それ以外は、最後にタップしたコード
+  const shownChord = (mine && audio.playing ? chordOf(nowChord) : null) ?? chordOf(selId) ?? focusChord ?? chordOf(nowChord) ?? usedChords[0] ?? null
+  const nextChord = (() => {
+    if (!sync || !mine || !audio.playing || !nowChord) return null
+    const i = sync.chordTimes.findIndex((c) => c.id === nowChord)
+    return i >= 0 && i + 1 < sync.chordTimes.length ? chordOf(sync.chordTimes[i + 1].id) : null
+  })()
 
   return (
     <>
@@ -184,6 +204,25 @@ export default function EditorPage({ songId }: { songId: string }) {
             カポ：{song.capo === 0 ? 'なし' : `${song.capo}フレット`}
           </button>
         </div>
+
+        {shownChord && (
+          <div className="card voicing-focus" aria-live="polite">
+            <ChordVoicingCard
+              songId={song.id}
+              chord={shownChord}
+              displayName={formatChord(shownChord, mode)}
+              saved={song.fingerings?.[shownChord]}
+              size={84}
+            />
+            <div className="hint">
+              <div>
+                {mine && audio.playing ? 'いまのコード' : editing && selId ? '選んだコード' : 'コードの押さえ方'}
+              </div>
+              {nextChord && <div>次：{formatChord(nextChord, mode)}</div>}
+              {!(mine && audio.playing) && <div>歌詞の上のコードをタップすると、その押さえ方が出ます。</div>}
+            </div>
+          </div>
+        )}
 
         <div className="editor-grid">
           <div>
@@ -260,8 +299,16 @@ export default function EditorPage({ songId }: { songId: string }) {
               )}
             </div>
             <div className="card">
-              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>コードダイアグラム</h2>
-              <div className="placeholder">コードの押さえ方の表示は、STEP 8で対応します</div>
+              <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>この曲で使うコードの押さえ方</h2>
+              {usedChords.length === 0 ? (
+                <div className="placeholder">コードを置くと、ここに押さえ方が並びます</div>
+              ) : (
+                <div className="voicing-grid">
+                  {usedChords.map((c) => (
+                    <ChordVoicingCard key={c} songId={song.id} chord={c} displayName={formatChord(c, mode)} saved={song.fingerings?.[c]} size={100} />
+                  ))}
+                </div>
+              )}
             </div>
           </aside>
         </div>

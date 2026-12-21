@@ -617,3 +617,20 @@ textarea.input {
   min-width: 52px;
   font-weight: 700;
 }
+
+/* ---- STEP 8：コードダイアグラム ---- */
+.chord-diagram { color: var(--text); display: block; margin: 0 auto; }
+.diagram-dot { fill: var(--accent); }
+.diagram-finger { fill: var(--accent-text); font-weight: 700; }
+.voicing-card { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; min-width: 0; }
+.voicing-name { font-size: 1.1rem; }
+.voicing-kind { font-size: 0.75rem; opacity: 0.75; }
+.voicing-sub { margin: 0; max-width: 150px; }
+.voicing-switch { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; }
+.voicing-switch .btn { min-width: 40px; min-height: 36px; }
+.voicing-focus { display: flex; gap: 14px; align-items: center; padding: 8px 12px; margin-bottom: 8px; }
+.voicing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+.voicing-grid .voicing-card { padding: 6px; border: 1px solid rgba(128,128,128,0.25); border-radius: 8px; }
+.voicing-switch span { white-space: nowrap; }
+.voicing-focus .voicing-card { flex: 0 0 auto; min-width: 120px; }
+.voicing-focus .voicing-sub { max-width: 220px; }

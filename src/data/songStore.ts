@@ -190,3 +190,13 @@ export function createDraft(input: {
   emit()
   return song
 }
+
+// コードの押さえ方の選択を保存する（コード名 → 押さえ方の目印）。選択を外すときは key を null にする
+export function setFingering(id: string, chord: string, key: string | null) {
+  const cur = getSong(id)
+  if (!cur) return
+  const next = { ...(cur.fingerings ?? {}) }
+  if (key === null) delete next[chord]
+  else next[chord] = key
+  updateSong(id, { fingerings: next })
+}

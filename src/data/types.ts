@@ -72,4 +72,5 @@ export interface Song {
   placements: ChordPlacement[]
   analysis: AnalysisData | null // コード解析の結果（STEP 3。端末への保存はSTEP 9）
   alignment: AlignmentData | null // 歌詞の各行の開始時間（STEP 5）
+  fingerings?: Record<string, string> // コード名 → 選んだ押さえ方の目印（STEP 8）
 }
