@@ -1,5 +1,6 @@
 import PageHeader from '../components/PageHeader'
 import SaveBadge from '../components/SaveBadge'
+import VersionInfo from '../components/VersionInfo'
 import { useRef, useState } from 'react'
 import { downloadText } from '../export/download'
 import { ImportError, exportText, parseImport, safeFileName } from '../export/jsonExport'
@@ -180,6 +181,8 @@ export default function SongListPage() {
             PDFの出力は、次に対応します。
           </p>
         </details>
+
+        <VersionInfo />
 
         <p className="hint">
           開発用：<a href="#/lab">コード解析の実験ページ</a>

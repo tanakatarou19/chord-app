@@ -16,6 +16,7 @@ import ChordModeSwitch from '../components/ChordModeSwitch'
 import ChordVoicingCard from '../components/ChordVoicingCard'
 import KeyCapoPanel from '../components/KeyCapoPanel'
 import ExportPanel from '../components/ExportPanel'
+import VersionInfo from '../components/VersionInfo'
 import { isDefaultSettings, shapeChord, soundChord, soundKey, type PlaySettings } from '../chords/transpose'
 import { NO_CHORD_LABEL, formatChord } from '../chords/chordNames'
 import { progressionText, isLowConfidence } from '../chords/segmentsEdit'
@@ -218,6 +219,9 @@ export default function EditorPage({ songId }: { songId: string }) {
           <button className="btn btn-small" disabled={!canRedo(song.id)} onClick={() => redo(song.id)} aria-label="やり直す">
             ↷ やり直す
           </button>
+          <button className="btn btn-small" onClick={() => document.getElementById('export-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            ⤓ 書き出し
+          </button>
           <label className="player-field" style={{ alignSelf: 'center' }}>
             <input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />
             再生に合わせてスクロール
@@ -335,7 +339,9 @@ export default function EditorPage({ songId }: { songId: string }) {
                 <div className="placeholder">まだ解析していません。上の「コードを自動解析する」から始められます</div>
               )}
             </div>
-            <ExportPanel song={song} />
+            <div id="export-panel">
+              <ExportPanel song={song} />
+            </div>
             <div className="card">
               <h2 style={{ fontSize: '1rem', marginBottom: 8 }}>この曲で使うコードの押さえ方</h2>
               {usedChords.length === 0 ? (
@@ -348,6 +354,7 @@ export default function EditorPage({ songId }: { songId: string }) {
                 </div>
               )}
             </div>
+            <VersionInfo />
           </aside>
         </div>
       </main>
