@@ -4,6 +4,7 @@ import { manualCount, recompute } from '../align/alignEdit'
 import { formatChord } from '../chords/chordNames'
 import { getSong, setAlignment, setPlacements, useSongStoreVersion } from '../data/songStore'
 import { cleanPlacements } from '../lyrics/lyricsEdit'
+import { calibrationAnchors, hasCorrections } from '../align/calibrate'
 import { mergePlacements, placeChords } from '../place/autoPlace'
 import { useChordDisplayMode } from '../settings/displaySettings'
 import { formatClockTenths } from '../utils/time'
@@ -42,6 +43,23 @@ export default function PlacementPanel({ songId }: { songId: string }) {
     setMessage(
       `コードを ${result.placements.length} 個、歌詞の上に置きました。` +
         (result.linesWithoutTime > 0 ? `（時間が分からず置けなかった行：${result.linesWithoutTime}）` : ''),
+    )
+  }
+
+  // 手で直したコードの位置から、歌詞の時間を合わせ直して、自動配置もやり直す
+  function calibrate() {
+    const s = song!
+    if (!s.analysis) return
+    const duration = s.analysis.durationSec
+    const { anchors, added } = calibrationAnchors(s)
+    const alignment = recompute(s, anchors, duration)
+    if (!alignment) return
+    const starts = new Map(alignment.entries.map((e) => [e.lineId, e.start]))
+    const result = placeChords({ lines: s.lines, starts, segments: s.analysis.segments, duration, headEveryLine: headEvery })
+    setAlignment(songId, alignment)
+    setPlacements(songId, cleanPlacements(s.lines, mergePlacements(s.placements, result.placements)).placements)
+    setMessage(
+      `直したコードの位置から、${added} 行の時間を合わせ直しました。自動で置いたコードも、やり直しました（手で置いたコードは、そのままです）。`,
     )
   }
 
@@ -84,6 +102,11 @@ export default function PlacementPanel({ songId }: { songId: string }) {
             <button className="btn btn-primary" onClick={run}>
               {autoPlacements.length > 0 ? 'もう一度、自動配置する' : 'コードを歌詞に自動配置する'}
             </button>
+            {hasCorrections(song) && (
+              <button className="btn btn-small" onClick={calibrate}>
+                直したコードの位置から、歌詞の時間を合わせ直す
+              </button>
+            )}
             {autoPlacements.length > 0 && (
               <button className="btn btn-small" onClick={clearAuto}>
                 自動配置を消す
@@ -93,7 +116,7 @@ export default function PlacementPanel({ songId }: { songId: string }) {
           {message && <p aria-live="polite">{message}</p>}
           <p className="hint">
             やり直すと、自動で置いたコードだけが入れ替わります。手で置いた・直したコードは残ります。破線の下線が付いたコードは、解析の確からしさが低いものです。
-            イントロや間奏など、歌詞のない部分のコードは置きません。
+            イントロや間奏など、歌詞のない部分のコードは置きません。コードをドラッグで直したあとに「直したコードの位置から、歌詞の時間を合わせ直す」を押すと、直した位置を手がかりに、ほかの行の時間も良くなります。
           </p>
         </>
       )}
