@@ -2,6 +2,7 @@
 
 import type { AlignmentData, Song } from '../data/types'
 import { estimateAlignment } from './estimate'
+import { findRepeatedHeads } from './repeatMatch'
 
 export function manualAnchors(alignment: AlignmentData | null): Map<string, number> {
   const m = new Map<string, number>()
@@ -37,4 +38,14 @@ export function clearManual(song: Song, lineId: string, duration: number): Align
 // 手で合わせた行の数
 export function manualCount(alignment: AlignmentData | null): number {
   return alignment?.entries.filter((e) => e.source === 'manual').length ?? 0
+}
+
+// 繰り返しのセクション（2回目の Verse など）の先頭を、コード進行の一致で自動で合わせる。
+// 見つかった行は「手で合わせた」扱いになり、あとから直せる。戻り値の found は見つかった行の数
+export function autoAlignRepeats(song: Song, duration: number): { alignment: AlignmentData | null; found: number } {
+  const anchors = manualAnchors(song.alignment)
+  const segments = song.analysis?.segments ?? []
+  const { found } = findRepeatedHeads(song.lines, segments, anchors, duration)
+  for (const [id, t] of found) anchors.set(id, t)
+  return { alignment: found.size > 0 ? recompute(song, anchors, duration) : song.alignment, found: found.size }
 }

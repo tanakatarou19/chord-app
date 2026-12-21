@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getCurrentTime, playAudio, pauseAudio, seekTo, useAudioSession } from '../audio/audioSession'
-import { clearManual, manualAnchors, manualCount, recompute, setManual } from '../align/alignEdit'
+import { autoAlignRepeats, clearManual, manualAnchors, manualCount, recompute, setManual } from '../align/alignEdit'
 import PageHeader from '../components/PageHeader'
 import SongNotFound from '../components/SongNotFound'
 import PlayerBar from '../components/PlayerBar'
@@ -15,6 +15,7 @@ export default function AlignPage({ songId }: { songId: string }) {
   const song = getSong(songId)
   const [cursor, setCursor] = useState(0) // タップモードで、次に合わせる行（歌詞の行の通し番号）
   const [delay, setDelay] = useState(0.3)
+  const [repeatMsg, setRepeatMsg] = useState('')
   const [sectionOnly, setSectionOnly] = useState(true) // 見出しの先頭の行だけを順に合わせる
 
   useEffect(() => () => pauseAudio(), [])
@@ -42,6 +43,17 @@ export default function AlignPage({ songId }: { songId: string }) {
   function runAuto() {
     if (duration <= 0) return
     apply(recompute(song!, manualAnchors(song!.alignment), duration))
+  }
+
+  function runRepeats() {
+    if (duration <= 0) return
+    const r = autoAlignRepeats(song!, duration)
+    if (r.found > 0) apply(r.alignment)
+    setRepeatMsg(
+      r.found > 0
+        ? `繰り返しのセクションを ${r.found} 個、コード進行の一致で合わせました。ずれていたら、下の一覧から直せます。`
+        : '合わせられるセクションが見つかりませんでした。先に、Verse・Chorus などの最初の1回を手で合わせてください（同じ名前の見出しで、同じコード進行の場所を探します）。',
+    )
   }
 
   function resetAll() {
@@ -109,12 +121,21 @@ export default function AlignPage({ songId }: { songId: string }) {
                 <button className="btn btn-primary" onClick={runAuto}>
                   {song.alignment ? '自動推定をやり直す（手動の時間は残す）' : '自動で推定する'}
                 </button>
+                {song.analysis && manual > 0 && (
+                  <button className="btn" onClick={runRepeats}>
+                    繰り返しのセクションを自動で合わせる
+                  </button>
+                )}
                 {song.alignment && (
                   <button className="btn btn-small" onClick={resetAll}>
                     すべて最初からやり直す
                   </button>
                 )}
               </div>
+              {repeatMsg && <p className="hint">{repeatMsg}</p>}
+              <p className="hint">
+                コツ：Verse・Chorus・Bridge など、種類ごとの最初の1回だけを手で合わせてから「繰り返しのセクションを自動で合わせる」を押すと、2回目以降のVerseやChorusの先頭をコード進行から探します。
+              </p>
               {!song.analysis && <p className="hint">コード解析をしておくと、コードの変わり目に合わせられるため、少し正確になります。</p>}
             </div>
 
