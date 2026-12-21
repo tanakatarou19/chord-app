@@ -2,6 +2,7 @@ import { getLoadedAudioFile, loadAudio, pauseAudio, useAudioSession } from '../a
 import { startAnalysis, useAnalysisJob, JOB_STEPS } from '../analysis/analysisJob'
 import ChordModeSwitch from '../components/ChordModeSwitch'
 import PageHeader from '../components/PageHeader'
+import SongNotFound from '../components/SongNotFound'
 import PlayerBar from '../components/PlayerBar'
 import SegmentRow from '../components/SegmentRow'
 import { formatChord } from '../chords/chordNames'
@@ -55,19 +56,7 @@ export default function AnalysisPage({ songId }: { songId: string }) {
   // 別の画面に移るときは、再生を止める（解析は続けられる）
   useEffect(() => () => pauseAudio(), [])
 
-  if (!song) {
-    return (
-      <>
-        <PageHeader title="曲が見つかりません" backHref="#/" />
-        <main className="page-body stack">
-          <p>この曲のデータが見つかりません。ページを読み込み直すと、新しく作った曲は消えてしまいます（保存はSTEP 9で対応します）。</p>
-          <a className="btn btn-primary" href="#/">
-            曲一覧へ戻る
-          </a>
-        </main>
-      </>
-    )
-  }
+  if (!song) return <SongNotFound />
 
   const file = getLoadedAudioFile(songId)
   const running = job.running

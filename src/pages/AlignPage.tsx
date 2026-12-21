@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getCurrentTime, playAudio, pauseAudio, seekTo, useAudioSession } from '../audio/audioSession'
 import { clearManual, manualAnchors, manualCount, recompute, setManual } from '../align/alignEdit'
 import PageHeader from '../components/PageHeader'
+import SongNotFound from '../components/SongNotFound'
 import PlayerBar from '../components/PlayerBar'
 import { getSong, setAlignment, useSongStoreVersion } from '../data/songStore'
 import { formatClock, formatClockTenths } from '../utils/time'
@@ -18,19 +19,7 @@ export default function AlignPage({ songId }: { songId: string }) {
 
   useEffect(() => () => pauseAudio(), [])
 
-  if (!song) {
-    return (
-      <>
-        <PageHeader title="曲が見つかりません" backHref="#/" />
-        <main className="page-body stack">
-          <p>この曲のデータが見つかりません。ページを読み込み直すと、新しく作った曲は消えてしまいます（保存はSTEP 9で対応します）。</p>
-          <a className="btn btn-primary" href="#/">
-            曲一覧へ戻る
-          </a>
-        </main>
-      </>
-    )
-  }
+  if (!song) return <SongNotFound />
 
   const hasAudio = audio.songId === songId && audio.status === 'ready'
   const duration = hasAudio && audio.duration > 0 ? audio.duration : (song.analysis?.durationSec ?? song.alignment?.durationSec ?? 0)

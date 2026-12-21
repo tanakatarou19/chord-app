@@ -1,9 +1,9 @@
-// 曲データの置き場（STEP 3では「メモリ上だけ」です。ページを読み込み直すと、新規作成した曲や解析結果は消えます）
-// 端末への保存（IndexedDB）は、STEP 9で実装します。
+// 曲データの置き場。変更は、少し待ってから自動で、この端末（IndexedDB）に保存します。
 import { useSyncExternalStore } from 'react'
 import { sampleSongs } from './sampleSongs'
 import { parseLyrics } from '../lyrics/lyricsEdit'
 import { cleanPlacements } from '../lyrics/lyricsEdit'
+import { deleteStoredSong, loadAllSongs, requestPersistentStorage, saveSong } from './persist'
 import type { AlignmentData, AnalysisData, LyricLine, Song } from './types'
 
 let drafts: Song[] = []
@@ -42,7 +42,9 @@ export function getSong(id: string): Song | undefined {
 }
 
 export function updateSong(id: string, patch: Partial<Song>) {
-  const next = { updatedAt: new Date().toISOString(), ...patch }
+  const isDraft = drafts.some((d) => d.id === id)
+  // サンプル曲は保存しない。ふつうの曲は、変更したら「保存中」にして、自動保存の予約をする
+  const next = { updatedAt: new Date().toISOString(), ...(isDraft ? { saveState: 'unsaved' as const } : {}), ...patch }
   const di = drafts.findIndex((d) => d.id === id)
   if (di >= 0) {
     drafts = drafts.map((d, i) => (i === di ? { ...d, ...next } : d))
@@ -52,6 +54,90 @@ export function updateSong(id: string, patch: Partial<Song>) {
     overrides.set(id, { ...base, ...next })
   }
   emit()
+  if (isDraft) scheduleSave(id)
+}
+
+// ---------- 自動保存 ----------
+const SAVE_DELAY_MS = 600
+const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
+export let lastSaveError: string | null = null
+
+function setSaveState(id: string, state: Song['saveState']) {
+  const di = drafts.findIndex((d) => d.id === id)
+  if (di < 0 || drafts[di].saveState === state) return
+  drafts = drafts.map((d, i) => (i === di ? { ...d, saveState: state } : d))
+  emit()
+}
+
+function scheduleSave(id: string) {
+  const t = saveTimers.get(id)
+  if (t) clearTimeout(t)
+  saveTimers.set(id, setTimeout(() => void saveNow(id), SAVE_DELAY_MS))
+}
+
+async function saveNow(id: string) {
+  const t = saveTimers.get(id)
+  if (t) clearTimeout(t)
+  saveTimers.delete(id)
+  const song = drafts.find((d) => d.id === id)
+  if (!song) return
+  setSaveState(id, 'saving')
+  try {
+    await saveSong(song)
+    lastSaveError = null
+    // 保存している間にまた変更があったら、そのまま「保存中」にしておく（次の保存の予約が入っている）
+    if (!saveTimers.has(id)) setSaveState(id, 'saved')
+  } catch (e) {
+    lastSaveError = e instanceof Error ? e.message : String(e)
+    setSaveState(id, 'error')
+  }
+}
+
+// 画面を閉じる・アプリを切り替えるときに、予約中の保存をすぐ実行する
+export function flushSaves() {
+  for (const id of [...saveTimers.keys()]) void saveNow(id)
+}
+
+// ---------- 起動時の読み込み ----------
+let ready = false
+let loadError: string | null = null
+let skippedRecords = 0
+
+export function isStoreReady(): boolean {
+  return ready
+}
+export function getLoadInfo(): { error: string | null; skipped: number } {
+  return { error: loadError, skipped: skippedRecords }
+}
+
+export async function initStore(): Promise<void> {
+  try {
+    const { songs, skipped } = await loadAllSongs()
+    skippedRecords = skipped
+    // 読み込み中に作った曲があれば、そちらを残す
+    const have = new Set(drafts.map((d) => d.id))
+    drafts = [...drafts, ...songs.filter((s) => !have.has(s.id))].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    void requestPersistentStorage()
+  } catch (e) {
+    loadError = e instanceof Error ? e.message : String(e)
+  }
+  ready = true
+  emit()
+}
+
+// 曲を削除する（この端末の保存データも消えます）
+export async function deleteSong(id: string): Promise<void> {
+  const t = saveTimers.get(id)
+  if (t) clearTimeout(t)
+  saveTimers.delete(id)
+  drafts = drafts.filter((d) => d.id !== id)
+  histories.delete(id)
+  emit()
+  try {
+    await deleteStoredSong(id)
+  } catch (e) {
+    lastSaveError = e instanceof Error ? e.message : String(e)
+  }
 }
 
 // ---------- 元に戻す／やり直す ----------
@@ -188,6 +274,7 @@ export function createDraft(input: {
   }
   drafts = [song, ...drafts]
   emit()
+  scheduleSave(song.id)
   return song
 }
 

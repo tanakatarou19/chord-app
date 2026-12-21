@@ -7,6 +7,7 @@ import { buildPlaySync, currentChordId, currentLineId, lineOfPlacement } from '.
 import { diatonicChords } from '../chords/keyEstimate'
 import AudioPicker from '../components/AudioPicker'
 import PageHeader from '../components/PageHeader'
+import SongNotFound from '../components/SongNotFound'
 import PlayerBar from '../components/PlayerBar'
 import SaveBadge from '../components/SaveBadge'
 import PlacementPanel from '../components/PlacementPanel'
@@ -158,19 +159,7 @@ export default function EditorPage({ songId }: { songId: string }) {
     [songId, playFrom],
   )
 
-  if (!song) {
-    return (
-      <>
-        <PageHeader title="曲が見つかりません" backHref="#/" />
-        <main className="page-body stack">
-          <p>この曲のデータが見つかりません。ページを読み込み直すと、新しく作った曲は消えてしまいます（保存はSTEP 9で対応します）。</p>
-          <a className="btn btn-primary" href="#/">
-            曲一覧へ戻る
-          </a>
-        </main>
-      </>
-    )
-  }
+  if (!song) return <SongNotFound />
 
   const selId = selection?.type === 'chord' ? selection.id : null
   const chordOf = (id: string | null) => (id ? (song.placements.find((p) => p.id === id)?.chord ?? null) : null)

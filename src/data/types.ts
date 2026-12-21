@@ -58,7 +58,7 @@ export interface AlignmentData {
   entries: AlignEntry[]
 }
 
-export type SaveState = 'sample' | 'unsaved'
+export type SaveState = 'sample' | 'unsaved' | 'saving' | 'saved' | 'error'
 
 export interface Song {
   id: string
