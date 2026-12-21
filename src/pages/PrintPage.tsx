@@ -196,7 +196,8 @@ export default function PrintPage({ songId }: { songId: string }) {
         </p>
       </div>
 
-      <div className="print-stage" style={{ height: paperH ? paperH * scale : undefined }}>
+      <div className="print-stage">
+      <div className="print-scaled" style={{ width: PAGE_W_PX * scale, height: paperH ? paperH * scale : undefined }}>
       <div className="print-paper" ref={paperRef} style={{ transform: `scale(${scale})`, ['--print-font' as string]: `${fitOne ? (fit?.font ?? 1.0) : SIZE_REM[size]}rem` }}>
       <article className="print-sheet">
         <h1>{song.title}</h1>
@@ -233,6 +234,7 @@ export default function PrintPage({ songId }: { songId: string }) {
           />
         </div>
       </article>
+      </div>
       </div>
       </div>
     </div>

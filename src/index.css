@@ -675,8 +675,9 @@ textarea.input {
 }
 .print-bar { padding: 12px 14px; border-bottom: 1px solid #ddd; background: #f4f5f9; color: #111; }
 .print-options { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 0.9rem; }
-.print-stage { display: flex; justify-content: center; padding: 8px 0 24px; background: #e6e8ee; overflow: hidden; }
-.print-paper { width: 210mm; padding: 14mm; box-sizing: border-box; background: #fff; transform-origin: top center; box-shadow: 0 0 6px rgba(0,0,0,0.25); }
+.print-stage { padding: 8px 0 24px; background: #e6e8ee; overflow-x: hidden; }
+.print-scaled { margin: 0 auto; }
+.print-paper { width: 210mm; padding: 14mm; box-sizing: border-box; background: #fff; transform-origin: top left; box-shadow: 0 0 6px rgba(0,0,0,0.25); }
 .print-sheet { padding: 0; }
 .print-sheet h1 { font-size: 1.5rem; margin: 0 0 4px; }
 .print-meta { color: #444; margin: 0 0 10px; font-size: 0.9rem; }
@@ -693,7 +694,8 @@ textarea.input {
 @media print {
   .no-print { display: none !important; }
   html, body { background: #fff !important; }
-  .print-stage { display: block; padding: 0; background: none; height: auto !important; overflow: visible; }
+  .print-stage { display: block; padding: 0; background: none; overflow: visible; }
+  .print-scaled { width: auto !important; height: auto !important; margin: 0; }
   .print-paper { width: auto; padding: 0; transform: none !important; box-shadow: none; }
   .print-page .section-label { border: 1px solid #888; background: transparent; color: #000; }
   .print-page .chord { color: #000; }
